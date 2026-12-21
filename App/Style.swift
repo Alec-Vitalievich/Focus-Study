@@ -1,0 +1,201 @@
+import SwiftUI
+
+extension Color {
+    init(hex value: UInt32) {
+        self.init(red: Double(value >> 16 & 255) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255)
+    }
+    static let cocoa = Color(hex: 0x54372F)
+    static let malt = Color(hex: 0x89685B)
+    static let rose = Color(hex: 0xCF5569)
+    static let coral = Color(hex: 0xF88191)
+    static let blush = Color(hex: 0xFFE1E1)
+    static let paper = Color(hex: 0xFFFAF0)
+    static let milk = Color(hex: 0xFFFDF8)
+    static let edge = Color(hex: 0xF0DCCD)
+    static let sea = Color(hex: 0x418573)
+}
+
+extension Font {
+    static func round(_ size: CGFloat, _ weight: Weight = .bold) -> Font {
+        .system(size: size, weight: weight, design: .rounded)
+    }
+}
+
+enum Art {
+    private static let sheet: [String: (String, CGRect)] = {
+        var map = [String: (String, CGRect)]()
+        func add(_ file: String, _ name: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int) {
+            map[name] = (file, CGRect(x: x, y: y, width: w, height: h))
+        }
+        add("Stickers", "Focus", 48, 60, 367, 365)
+        add("Stickers", "Town", 430, 55, 387, 365)
+        add("Stickers", "Shop", 831, 64, 382, 354)
+        add("Stickers", "Friends", 20, 457, 428, 330)
+        add("Stickers", "Journal", 460, 448, 338, 373)
+        add("Stickers", "coin", 840, 447, 368, 375)
+        add("Stickers", "book", 28, 872, 405, 332)
+        add("Stickers", "cup", 438, 824, 377, 391)
+        add("Stickers", "petal", 817, 839, 405, 377)
+        add("Decor", "books", 39, 55, 371, 340)
+        add("Decor", "mug", 466, 60, 353, 311)
+        add("Decor", "lamp", 865, 8, 338, 397)
+        add("Decor", "bunny", 45, 435, 341, 375)
+        add("Decor", "sakura", 417, 423, 414, 390)
+        add("Decor", "fish", 858, 455, 374, 350)
+        add("Decor", "shelf", 25, 829, 366, 395)
+        add("Decor", "kitten", 424, 902, 400, 298)
+        add("Decor", "flowers", 844, 836, 400, 408)
+        add("Furniture", "nightstand", 143, 13, 372, 598)
+        add("Furniture", "seat", 650, 65, 535, 530)
+        add("Furniture", "cabinet", 69, 650, 505, 585)
+        add("Furniture", "bookcase", 679, 612, 496, 632)
+        return map
+    }()
+    private static let cache = NSCache<NSString, UIImage>()
+    static func image(_ name: String) -> UIImage {
+        if let cached = cache.object(forKey: name as NSString) { return cached }
+        let (file, rect) = sheet[name] ?? (name, CGRect.zero)
+        guard let url = Bundle.main.url(forResource: file, withExtension: "png", subdirectory: "Artwork"),
+              let data = UIImage(contentsOfFile: url.path) else { return UIImage() }
+        let result: UIImage
+        if !rect.isEmpty, let tile = data.cgImage?.cropping(to: rect) {
+            result = UIImage(cgImage: tile)
+        } else { result = data }
+        cache.setObject(result, forKey: name as NSString)
+        return result
+    }
+}
+
+struct Sticker: View {
+    var name: String
+    var size: CGFloat
+    init(_ name: String, _ size: CGFloat = 26) { self.name = name; self.size = size }
+    var body: some View {
+        Image(uiImage: Art.image(name)).resizable().scaledToFit()
+            .frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+struct CoinCount: View {
+    let amount: Int
+    var size: CGFloat = 16
+    var body: some View {
+        HStack(spacing: 5) {
+            Sticker("coin", size * 1.34)
+            Text("\(amount)").font(.round(size, .heavy)).monospacedDigit().foregroundStyle(Color.cocoa)
+        }.fixedSize()
+    }
+}
+
+struct Bounce: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed ? 0.945 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct Action: View {
+    var title: String
+    var symbol: String?
+    var mint = false
+    var height: CGFloat = 54
+    var action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let symbol { Image(systemName: symbol).font(.round(18, .heavy)) }
+                Text(title).font(.round(20, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(.white).shadow(color: .black.opacity(0.09), radius: 1, y: 1)
+            .frame(maxWidth: .infinity).frame(height: height)
+            .background(LinearGradient(colors: mint ? [Color(hex: 0x80C9AF), Color(hex: 0x5BAB93)] :
+                                         [Color(hex: 0xFF939C), Color(hex: 0xF87687)], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.23), lineWidth: 1.5))
+            .background(Capsule().fill(mint ? Color.sea : Color(hex: 0xDB596F)).offset(y: 4))
+            .shadow(color: (mint ? Color.sea : Color.rose).opacity(0.14), radius: 4, y: 5)
+        }.buttonStyle(Bounce()).opacity(enabled ? 1 : 0.45).padding(.bottom, 4)
+    }
+}
+
+extension View {
+    func tile(_ selected: Bool = false, radius: CGFloat = 20) -> some View {
+        self.background(selected ? Color(hex: 0xFFF0EC) : .milk, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(selected ? Color.coral : Color.edge, lineWidth: selected ? 2 : 1.3))
+    }
+    func floating() -> some View {
+        self.background(Color.milk, in: Capsule())
+            .overlay(Capsule().strokeBorder(.white, lineWidth: 1.6))
+            .shadow(color: Color(hex: 0x6E3013).opacity(0.22), radius: 3, y: 3)
+    }
+}
+
+struct RoundButton: View {
+    let label: String
+    let symbol: String
+    var active = false
+    var size: CGFloat = 44
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.round(size * 0.44, .bold))
+                .foregroundStyle(active ? Color.rose : Color.cocoa).frame(width: size, height: size).floating()
+        }.accessibilityLabel(label)
+    }
+}
+
+struct Page<Content: View>: View {
+    var title: String
+    var icon: String
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) var dismiss
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Sticker(icon, 35)
+                Text(title).font(.round(25, .heavy)).minimumScaleFactor(0.75).lineLimit(1)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.round(16, .heavy)).frame(width: 40, height: 40)
+                        .background(Color.edge.opacity(0.65), in: Circle())
+                }.accessibilityLabel("Close")
+            }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) { content() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 21).padding(.bottom, 32).padding(.top, 3)
+            }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
+        }.foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose)
+            .font(.round(16, .semibold)).buttonStyle(Bounce()).presentationCornerRadius(32)
+            .presentationDragIndicator(.visible)
+    }
+}
+
+struct PickerBar: View {
+    var labels: [String]
+    @Binding var index: Int
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(labels.indices, id: \.self) { i in
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) { index = i }
+                } label: {
+                    Text(labels[i]).font(.round(15)).lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(index == i ? Color.rose : Color.malt)
+                        .frame(maxWidth: .infinity).frame(height: 38)
+                        .background(index == i ? Color.milk : .clear, in: Capsule())
+                }.accessibilityAddTraits(index == i ? .isSelected : [])
+            }
+        }.padding(4).background(Color(hex: 0xF6E8DB), in: Capsule())
+    }
+}
+
+struct Hint: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.round(15, .medium)).foregroundStyle(Color.malt).lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}

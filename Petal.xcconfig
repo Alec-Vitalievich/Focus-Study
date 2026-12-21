@@ -1,0 +1,4 @@
+// Set a unique identifier and your Apple Developer team for both targets.
+PETAL_ID = studio.petalstudy.PetalStudy
+DEVELOPMENT_TEAM =
+

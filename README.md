@@ -1,1 +1,75 @@
-# Focus-Study
+<img src="https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/screen0.png" width="215" align="right" alt="Petal Study home">
+
+# Petal Study · Focus Study
+
+**iPhone and iPad · iOS 17+ · SwiftUI · v1.0.0**
+
+Choose a task, start a focus session and earn coins to decorate your own little study room.
+
+[Interactive preview](https://alec-vitalievich.github.io/Focus-Study/#preview) · [BariStore](https://alec-vitalievich.github.io/Focus-Study/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Focus-Study/releases/download/v1.0.0/PetalStudy.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Focus-Study/archive/refs/heads/main.zip)
+
+## Install
+
+Open the [installation page](https://alec-vitalievich.github.io/Focus-Study/#install) in Safari and tap **Open in BariStore**. Alternatively, paste the [source URL](https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/source.json) into BariStore under **Featured → Sources**.
+
+The IPA is unsigned and needs a compatible signing tool. To build the unsigned package yourself, run `./BUILD-IPA.command` on a Mac with Xcode. The file appears in `IPA-Output/`.
+
+The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities.
+
+<br clear="right">
+
+Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable study room, character, shop, journal and private study circles. The minimum deployment target is iOS or iPadOS 17. The Xcode project includes the main app, a Device Activity Monitor extension and a UI test target. There are no third-party dependencies.
+
+## Run on a simulator
+
+1. Open [PetalStudy.xcodeproj](PetalStudy.xcodeproj) in Xcode. Use the **PetalStudy** scheme.
+2. Choose an installed iPhone or iPad simulator and press **⌘R**. The app is designed for portrait on iPhone and both orientations on iPad.
+3. Tap **Math** to select or create a colored task. Tap the timer digits to choose any whole minute from 1 through 240. The plus and minus controls make quick changes. Focus and break durations are remembered separately.
+4. Tap **Start focus**. Pause, resume or stop early as needed. A completed session offers a break, and a completed break offers a focus session. Notifications are optional under the gear.
+5. Tap the portrait or the character to edit your name, face, skin, hair, eyes, accessories and clothes. The sofa button in **My Room** opens the decorator. Pick a position and an owned item, then save the room. You can also buy and place items directly from **Shop**.
+6. **Town** changes your study location. **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
+
+The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
+
+## Configure your Apple developer account
+
+The default bundle identifier in [Petal.xcconfig](Petal.xcconfig) is a development placeholder. No signing credentials are supplied. For a device build, set `PETAL_ID` to a unique reverse-domain identifier and `DEVELOPMENT_TEAM` to your Apple Developer team ID. Select automatic signing for both the app and **PetalMonitor**. Confirm the identifiers in Signing & Capabilities. An identifier change creates a separate installation and local data store.
+
+| Target | Bundle identifier | Capabilities |
+| --- | --- | --- |
+| PetalStudy | `$(PETAL_ID)` | Family Controls, App Groups, iCloud with CloudKit, Push Notifications |
+| PetalMonitor | `$(PETAL_ID).Monitor` | Family Controls, App Groups |
+
+Both targets use the app group `group.$(PETAL_ID)`. The app uses `iCloud.$(PETAL_ID)` as its default CloudKit container. Create these in Xcode under the selected team and ensure the same values are in the generated provisioning profiles. Variables in this table refer to the expanded setting, for example `group.studio.petalstudy.PetalStudy` with the original identifier.
+
+### Screen Time on a physical device
+
+Tap **App block**, approve individual access, choose apps, categories or websites and tap **Use app block**. Petal Study stores opaque Apple selection tokens on the device. If authorization or scheduling fails, the protected timer does not start. Pausing clears the shield. Resuming schedules it again. Keep Petal Study out of any blocked category where possible.
+
+The extension uses a nonrepeating schedule and a per-session identifier to clear the named settings store when iOS delivers the interval end. The app also clears the store at stop, pause or expiration. For intervals shorter than Apple's 15-minute monitoring minimum, the schedule starts in the past and retains the actual deadline. Device Activity callbacks depend on device use. See [Apple's schedule behavior](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval) and [minimum interval](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/intervaltooshort).
+
+Verify on real hardware with a short session, a session of at least 15 minutes, a pause and resume, a locked screen, a force-quit and an early stop. Check the shield disappears after expiry and never appears for breaks. Check a protected minute earns 3 coins. Before TestFlight or App Store distribution, request [Family Controls distribution approval](https://developer.apple.com/documentation/familycontrols/requesting-the-family-controls-entitlement) for **both** bundle IDs.
+
+### Friends and shared focus
+
+Configure the container as described in [Apple's CloudKit guide](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app). Use two distinct iCloud accounts with iCloud Drive enabled, the same CloudKit container and the same environment.
+
+1. On device A, choose **Friends → Add friend**. Use the system iCloud sharing sheet to send a private invitation. Send a separate invitation per friend if you want separate circles.
+2. On device B, open the invite and choose **Join circle**. Each circle shares display names, character choices, weekly and monthly totals and the live study location and finish time. Invite only people you trust. CloudKit participants have read and write access within that circle. Raw study history, task names, blocked apps and balances stay local.
+3. Start focus on A. Open **Friends** on B. It refreshes about every 15 seconds while open. Choose **Join focus**. B uses its own task and app block choices and joins the location and remaining time on A. Pauses and early stops are independent. Each participant earns credit only for their own time.
+4. Reopen the app after an unattended session to post the finished total. Verify each device shows the other’s new totals. Test **Leave** to end sharing. An owner leaving removes that circle for everyone.
+
+The app uses a private CloudKit zone per circle with an invite-only zone share. It writes a `StudyCircle` record called `progress` with a `cards` Bytes field. Development creates the schema on first use. Deploy the schema to production in CloudKit Console before distribution. See [Apple's sharing guide](https://developer.apple.com/documentation/cloudkit/sharing-cloudkit-data-with-other-icloud-users). Device history is local to each installation. Use one device per participant for consistent shared totals.
+
+## Verification
+
+The UI tests run from **Product → Test** in Xcode using isolated preview state. The iPad test checks rotation and break controls. The remaining flows exercise timer changes, pause and resume, early stop, automatic rewards, tasks, travel, character editing, purchases, room decoration and the journal. CloudKit and Screen Time still need the account and hardware checks above.
+
+The standalone logic checks run from this directory on a Mac with Swift installed.
+
+```sh
+swiftc App/Domain.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
+/tmp/petal-study-tests
+```
+
+[Preview](Preview) contains simulator screenshots. Alternate outfits, room items and journal amounts in previews are examples. A new installation has no fabricated study history or friends. See [Artwork.md](Artwork.md) for the original image prompts and asset paths.

@@ -1,0 +1,180 @@
+import SwiftUI
+import UserNotifications
+import AVFoundation
+
+enum Panel: String, Identifiable {
+    case avatar, settings, decor, town, shop, friends, journal, tasks, duration, blocking, reward
+    var id: String { rawValue }
+    var height: PresentationDetent {
+        switch self {
+        case .reward: return .height(450)
+        case .duration: return .height(465)
+        default: return .large
+        }
+    }
+}
+
+@MainActor final class Studio: ObservableObject {
+    @Published var data: Profile {
+        didSet {
+            persist()
+            if data.music != oldValue.music { updateMusic() }
+            if data.sharing && (data.current?.deadline != oldValue.current?.deadline || data.place != oldValue.place ||
+                data.name != oldValue.name || data.look != oldValue.look || data.history.count != oldValue.history.count) {
+                sync()
+            }
+        }
+    }
+    @Published var panel: Panel?
+    @Published var receipt: Receipt?
+    @Published var message: String?
+    let friends = CircleService()
+    private var music: AVAudioPlayer?
+    private var bell: AVAudioPlayer?
+    private var storage = URL.applicationSupportDirectory.appending(path: "Study.json")
+    private var canSave = true
+
+    init() {
+        do {
+            try FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: storage.path) {
+                data = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: storage))
+            } else { data = Profile() }
+        } catch {
+            data = Profile()
+            canSave = false
+            message = "Your save could not be read. It has been kept intact, and new changes won’t be saved."
+        }
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment["PETAL_PREVIEW"], !value.isEmpty {
+            canSave = false
+            data = Profile()
+            if let destination = Place(rawValue: value) { data.place = destination }
+            if value == "Tea" || value == "avatar" { data.owned.insert(.kimono); data.look.outfit = .kimono }
+            if value == "journal" {
+                for i in 0...5 {
+                    let end = Calendar.current.date(byAdding: .day, value: -i, to: Date())!
+                    let span = WorkSpan(start: end.addingTimeInterval(-3600), duration: Double([1350,2700,1800,3000,2100,3300][i]))
+                    data.history.append(Entry(id: UUID(), subject: data.subjects[i % 3].id, spans: [span], coins: 0))
+                }
+            }
+            panel = Panel(rawValue: value)
+            if value == "running" { data.begin(at: Date() - 125) }
+            if value == "finish" { data.begin(at: Date() - 57, seconds: 60) }
+            if value == "furnished" {
+                data.owned.formUnion([.bookcase, .seat, .lamp, .sakura])
+                data.setup = [.floor: .seat, .corner: .bookcase, .left: .lamp, .right: .sakura]
+                data.look.skin = 3
+                data.look.hair = 4
+                data.look.color = 0
+                data.look.outfit = .mint
+                data.look.accessory = 2
+            }
+        }
+        #endif
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+        music = player("Spring")
+        music?.numberOfLoops = -1
+        bell = player("Bell")
+        updateMusic()
+    }
+    private func player(_ name: String) -> AVAudioPlayer? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Artwork") else { return nil }
+        return try? AVAudioPlayer(contentsOf: url)
+    }
+    func updateMusic() {
+        if data.music { music?.play() } else { music?.pause() }
+    }
+    func persist() {
+        guard canSave else { return }
+        do { try JSONEncoder().encode(data).write(to: storage, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+        catch { message = "Unable to save your changes. Check your device storage." }
+    }
+    func sync() {
+        guard data.sharing else { return }
+        let snapshot = FriendCard(data)
+        Task { await friends.refresh(snapshot) }
+    }
+    func foreground() {
+        if data.blocking && !Blocker.authorized {
+            data.blocking = false
+            data.current?.protected = false
+            Blocker.clear()
+            message = "Screen Time access is off. You can still earn the regular study rate."
+        }
+        check()
+        if data.current?.deadline == nil { Blocker.clear() }
+        updateMusic()
+        sync()
+    }
+
+    func start(together: FriendCard? = nil) {
+        guard data.current == nil else { return }
+        let now = Date()
+        var next = data
+        if let friend = together {
+            guard let end = friend.until, end.timeIntervalSince(now) > 1, end.timeIntervalSince(now) <= 14400 else {
+                message = "This study session has ended."
+                return
+            }
+            next.place = friend.place
+            next.mode = .focus
+            next.begin(at: now, seconds: end.timeIntervalSince(now), companion: friend.name)
+        } else { next.begin(at: now) }
+        activate(next)
+    }
+    private func activate(_ next: Profile) {
+        guard let session = next.current, let end = session.deadline else { return }
+        if session.protected {
+            do { try Blocker.enable(until: end) }
+            catch {
+                panel = nil
+                message = "App block couldn’t start. " + error.localizedDescription
+                return
+            }
+        }
+        data = next
+        panel = nil
+        scheduleAlert()
+    }
+    func togglePause() {
+        guard let run = data.current else { return }
+        let date = Date()
+        if run.remaining(date) <= 0 { finish(); return }
+        if run.started == nil {
+            var next = data
+            next.current?.started = date
+            activate(next)
+        } else {
+            Blocker.clear()
+            data.current?.pause(date)
+            scheduleAlert()
+        }
+    }
+    func check() {
+        if let run = data.current, run.remaining(.now) <= 0 { finish() }
+    }
+    func finish() {
+        guard let run = data.current else { return }
+        let now = Date()
+        let completed = run.remaining(now) <= 0
+        Blocker.clear()
+        receipt = data.finish(at: now)
+        scheduleAlert()
+        if completed { bell?.play() }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        panel = .reward
+    }
+    func scheduleAlert() {
+        let center = UNUserNotificationCenter.current()
+        let id = "PetalStudy.session"
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard data.alerts, let run = data.current, let end = run.deadline, end > Date() else { return }
+        let content = UNMutableNotificationContent()
+        content.title = run.mode == .focus ? "Focus session complete" : "Break finished"
+        content.body = run.mode == .focus ? "Your coins are ready. Time to stretch!" : "Ready for another study session?"
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
+        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { _ in }
+    }
+}

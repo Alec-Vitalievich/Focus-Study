@@ -1,0 +1,323 @@
+import SwiftUI
+import Combine
+
+@main struct PetalStudyApp: App {
+    @UIApplicationDelegateAdaptor(PetalDelegate.self) private var delegate
+    @StateObject private var studio = Studio()
+    var body: some Scene {
+        WindowGroup {
+            Home().environmentObject(studio).environmentObject(studio.friends)
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+struct Home: View {
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.scenePhase) private var phase
+    private let ticks = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let w = geo.size.width, displayHeight = geo.size.height + safe.top + safe.bottom
+            let wide = w >= 710 && w > displayHeight * 1.1
+            let h = max(wide ? 556 : 640, displayHeight)
+            let tablet = w >= 600
+            let small = h < 755 || w < 360
+            let nav = (small ? 67.0 : tablet ? 91 : 76) + max(safe.bottom - 4, 8)
+            let tray = (small ? 283.0 : tablet ? 367 : 323) + nav
+            ScrollView(.vertical) {
+            ZStack(alignment: .top) {
+                Color.paper
+                if wide {
+                    let size = min(490, max(345, w * 0.41))
+                    HStack(spacing: 0) {
+                        stage(top: safe.top, inset: max(19, w * 0.026))
+                            .frame(width: w - size)
+                        VStack(spacing: 0) {
+                            HStack {
+                                Sticker("petal", 39)
+                                Text("Petal Study").font(.round(29, .heavy))
+                            }.padding(.top, safe.top + 31)
+                            Spacer()
+                            TimerTray(compact: h < 660, big: h >= 660)
+                                .frame(height: max(296, min(440, h * 0.55)))
+                            Spacer()
+                            Dock(small: false).frame(height: nav).padding(.bottom, safe.bottom)
+                        }.frame(width: size).background(Color.paper)
+                    }
+                } else {
+                    let height = h - tray
+                    stage(top: safe.top, inset: tablet ? 32 : 16, bottom: 34)
+                        .frame(width: w, height: height + 34)
+                    VStack(spacing: 0) {
+                        TimerTray(compact: small, big: tablet)
+                            .frame(maxWidth: tablet ? 510 : 456).frame(height: tray - nav)
+                        Dock(small: small).frame(height: small ? 67 : tablet ? 91 : 76)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: w, height: tray)
+                    .background(Color.paper, in: UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34))
+                    .background(alignment: .top) {
+                        UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34).fill(.white)
+                            .offset(y: -2).shadow(color: Color.cocoa.opacity(0.16), radius: 8, y: -3)
+                    }
+                    .offset(y: height)
+                }
+            }
+            .frame(width: w, height: h)
+            }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea()
+        }
+        .font(.round(16)).foregroundStyle(Color.cocoa).tint(.rose).buttonStyle(Bounce())
+        .onReceive(ticks) { _ in if phase == .active { studio.check() } }
+        .onChange(of: phase, initial: true) { _, value in
+            if value == .active { studio.foreground() }
+        }
+        .onReceive(InvitationCenter.shared.$invitation) { metadata in
+            if metadata != nil { studio.panel = .friends }
+        }
+        .sheet(item: $studio.panel) { page in
+            destination(page).presentationDetents([page.height, .large])
+                .presentationBackground(Color.paper)
+        }
+        .alert("Petal Study", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
+            Button("OK") { studio.message = nil }
+        } message: { Text(studio.message ?? "") }
+    }
+
+    @ViewBuilder func destination(_ page: Panel) -> some View {
+        switch page {
+        case .avatar: Wardrobe()
+        case .settings: Preferences()
+        case .decor: Decorator()
+        case .shop: Shop()
+        case .town: Town()
+        case .tasks: Subjects()
+        case .journal: Journal()
+        case .duration: DurationPage()
+        case .friends: FriendsPage()
+        case .blocking: BlockingPage()
+        case .reward: Reward()
+        }
+    }
+
+    func stage(top: CGFloat, inset: CGFloat, bottom: CGFloat = 0) -> some View {
+        ZStack {
+            Room(data: studio.data) { studio.panel = .avatar }
+            LinearGradient(colors: [.black.opacity(0.15), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.22)).allowsHitTesting(false)
+            VStack {
+                HStack(spacing: 10) {
+                    Button { studio.panel = .avatar } label: {
+                        Avatar(look: studio.data.look)
+                            .frame(width: 58).offset(y: 5)
+                            .frame(width: 46, height: 46)
+                            .background(Color.blush).clipShape(Circle())
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+                            .shadow(color: .cocoa.opacity(0.28), radius: 2, y: 3)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "pencil").font(.round(11, .heavy)).foregroundStyle(.white)
+                                    .frame(width: 17, height: 17).background(Color.rose, in: Circle())
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1)).offset(x: 1, y: 1)
+                            }
+                    }.accessibilityLabel("Edit my character")
+                    Button { studio.panel = .shop } label: {
+                        CoinCount(amount: studio.data.balance, size: 17)
+                            .padding(.horizontal, 12).frame(height: 38).floating().frame(height: 44)
+                    }.accessibilityLabel("\(studio.data.balance) coins. Open shop")
+                    Spacer()
+                    RoundButton(label: studio.data.music ? "Mute music" : "Play music", symbol: "music.note", active: studio.data.music) {
+                        studio.data.music.toggle()
+                    }.overlay(alignment: .bottomTrailing) {
+                        if studio.data.music { Circle().fill(Color.sea).frame(width: 11,height: 11).allowsHitTesting(false) }
+                    }
+                    RoundButton(label: "Settings", symbol: "gearshape.fill") { studio.panel = .settings }
+                }
+                Spacer()
+                HStack {
+                    Button { studio.panel = .town } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.rose)
+                            Text(studio.data.place.title).lineLimit(1).minimumScaleFactor(0.8)
+                            Image(systemName: "chevron.down").font(.round(11, .heavy))
+                        }.font(.round(15, .heavy)).padding(.horizontal, 14).frame(height: 39).floating().frame(height: 44)
+                    }.accessibilityLabel("Location, \(studio.data.place.title)")
+                    Spacer()
+                    if studio.data.place == .bedroom {
+                        RoundButton(label: "Decorate room", symbol: "sofa.fill", size: 43) { studio.panel = .decor }
+                    }
+                }
+            }
+            .padding(.horizontal, inset).padding(.top, top + 7).padding(.bottom, bottom + 12)
+        }
+    }
+}
+
+private struct TimerTray: View {
+    @EnvironmentObject private var studio: Studio
+    @State private var askStop = false
+    let compact: Bool
+    let big: Bool
+    var data: Profile { studio.data }
+    var run: Run? { data.current }
+    var focus: Bool { data.mode == .focus }
+    var body: some View {
+        VStack(spacing: 0) {
+            if let run {
+                HStack(spacing: 8) {
+                    Sticker(focus ? "book" : "cup")
+                    Text(run.started == nil ? "Paused" : (focus ? "Focusing" : "On a break")).font(.round(18, .heavy))
+                    if let partner = run.companion { Text("with \(partner)").font(.round(15)).lineLimit(1) }
+                }.padding(.horizontal, 20).frame(height: compact ? 39 : 46)
+                    .background(focus ? Color.blush : Color(hex: 0xDEF1E7), in: Capsule())
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(Mode.allCases, id: \.self) { mode in
+                        let on = data.mode == mode
+                        Button {
+                            withAnimation(.snappy(duration: 0.24)) { studio.data.mode = mode }
+                        } label: {
+                            HStack(spacing: 7) {
+                                Sticker(mode == .focus ? "book" : "cup", 23)
+                                Text(mode.rawValue).font(.round(17, on ? .heavy : .bold))
+                                    .foregroundStyle(on ? Color.cocoa : Color.malt)
+                            }
+                            .frame(maxWidth: .infinity).frame(height: compact ? 35 : 40)
+                            .background(on ? (focus ? Color(hex: 0xFFCFD2) : Color(hex: 0xBFE5D1)) : .clear, in: Capsule())
+                        }.accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }.padding(4).frame(maxWidth: big ? 314 : 270)
+                    .background(Color(hex: 0xF7EBDD), in: Capsule())
+            }
+            Spacer(minLength: 1)
+            HStack(spacing: compact ? 8 : 13) {
+                stepper(-1)
+                TimelineView(.periodic(from: .now, by: 0.5)) { tick in
+                    let seconds = run?.remaining(tick.date) ?? Double(data.minutes * 60)
+                    Button { studio.panel = .duration } label: {
+                        Text(clockText(seconds)).font(.round(big ? 88 : compact ? 63 : 76, .heavy))
+                            .monospacedDigit().tracking(-2.4)
+                            .lineLimit(1).minimumScaleFactor(0.68)
+                            .foregroundStyle(Color.cocoa)
+                            .frame(maxWidth: big ? 264 : compact ? 197 : 228)
+                    }.accessibilityLabel(run == nil ? "Set \(data.mode.rawValue.lowercased()) time, \(data.minutes) minutes" : "\(clockText(seconds)) remaining")
+                        .disabled(run != nil).accessibilityIdentifier("time")
+                }
+                stepper(1)
+            }
+            Spacer(minLength: 1)
+            if let run {
+                progress(run)
+            } else if focus {
+                HStack(spacing: 10) {
+                    Button { studio.panel = .tasks } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(Color(hex: data.subject.color)).frame(width: 12, height: 12)
+                            Text(data.subject.name).lineLimit(1)
+                            if run == nil { Image(systemName: "chevron.down").font(.round(11,.heavy)) }
+                        }
+                        .padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
+                    }.disabled(run != nil).accessibilityIdentifier("subject")
+                    Button { studio.panel = .blocking } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: data.blocking ? "shield.fill" : "shield.lefthalf.filled")
+                                .foregroundStyle(data.blocking ? Color.sea : Color.malt)
+                            Text("App block")
+                            Capsule().fill(data.blocking ? Color.sea : Color(hex: 0xDDCDC0)).frame(width: 31, height: 19)
+                                .overlay(alignment: data.blocking ? .trailing : .leading) {
+                                    Circle().fill(.white).padding(2.4)
+                                }
+                        }.padding(.horizontal, 13).frame(height: compact ? 39 : 43).tile(radius: 25)
+                    }.fixedSize().disabled(run != nil)
+                        .accessibilityIdentifier("block").accessibilityValue(data.blocking ? "On" : "Off")
+                }.font(.round(15)).padding(.horizontal, 12)
+            } else {
+                Text("A little time to recharge").font(.round(17)).foregroundStyle(Color.sea)
+                    .frame(height: compact ? 39 : 43)
+            }
+            Spacer(minLength: 6)
+            HStack(spacing: 12) {
+                if let run {
+                    Action(title: run.started == nil ? "Resume" : "Pause", symbol: run.started == nil ? "play.fill" : "pause.fill", mint: !focus, height: compact ? 49 : 55) {
+                        studio.togglePause()
+                    }
+                    Button { askStop = true } label: {
+                        Image(systemName: "stop.fill").font(.round(19)).frame(width: 52, height: 52).tile(radius: 26)
+                    }.accessibilityLabel("End session")
+                } else {
+                    Action(title: focus ? "Start focus" : "Start break", symbol: "play.fill", mint: !focus, height: compact ? 49 : big ? 62 : 55) {
+                        studio.start()
+                    }
+                }
+            }.padding(.horizontal, big ? 34 : 27)
+        }.padding(.top, compact ? 15 : 22).padding(.bottom, compact ? 17 : 21)
+            .alert("End this session?", isPresented: $askStop) {
+                Button("Keep going", role: .cancel) {}
+                Button("End session", role: .destructive) { studio.finish() }
+            } message: { Text(focus ? "Your study time and earned coins will be saved." : "You can start another timer whenever you like.") }
+    }
+    func progress(_ run: Run) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tick in
+            VStack(spacing: 9) {
+                HStack(spacing: 7) {
+                    if focus {
+                        Circle().fill(Color(hex: data.subject.color)).frame(width: 12,height: 12)
+                        Text(data.subject.name).lineLimit(1)
+                        Spacer()
+                        if run.protected {
+                            Image(systemName: "shield.fill").foregroundStyle(Color.sea)
+                                .accessibilityLabel("App block bonus")
+                        }
+                        CoinCount(amount: data.coinsSoFar(run, at: tick.date))
+                        Text("earned").font(.round(15)).foregroundStyle(Color.malt)
+                    } else {
+                        Text("A little time to recharge").foregroundStyle(Color.sea).frame(maxWidth: .infinity)
+                    }
+                }
+                GeometryReader { geometry in
+                    let fraction = 1 - run.remaining(tick.date) / run.duration
+                    Capsule().fill(Color.edge.opacity(0.65)).overlay(alignment: .leading) {
+                        Capsule().fill(focus ? Color.coral : Color.sea)
+                            .frame(width: max(6, geometry.size.width * fraction))
+                    }
+                }.frame(height: 7)
+            }.padding(.horizontal, big ? 40 : 33).frame(height: compact ? 39 : 43)
+        }
+    }
+    func stepper(_ change: Int) -> some View {
+        Button {
+            let minutes = data.minutes
+            let delta = (minutes <= 5 && change < 0) || (minutes < 5 && change > 0) ? 1 : 5
+            studio.data.minutes += delta * change
+        } label: {
+            Image(systemName: change < 0 ? "minus" : "plus")
+                .font(.round(19, .heavy)).foregroundStyle(Color.malt)
+                .frame(width: 42, height: 42).tile(radius: 21).frame(width: 44, height: 44)
+        }.accessibilityLabel(change < 0 ? "Decrease time" : "Increase time")
+            .opacity(run == nil ? 1 : 0).disabled(run != nil || (change < 0 && data.minutes == 1) || (change > 0 && data.minutes == 240))
+    }
+}
+
+private struct Dock: View {
+    @EnvironmentObject var studio: Studio
+    let small: Bool
+    let buttons: [(String, Panel?)] = [("Focus", nil), ("Town", .town), ("Shop", .shop), ("Friends", .friends), ("Journal", .journal)]
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(buttons.indices, id: \.self) { index in
+                let (name, target) = buttons[index]
+                Button { studio.panel = target } label: {
+                    VStack(spacing: 4) {
+                        Sticker(name, small ? 29 : 34)
+                        Text(name).font(.round(small ? 12 : 13, .heavy)).foregroundStyle(index == 0 ? Color.rose : .malt)
+                    }.frame(maxWidth: .infinity).padding(.vertical, 4)
+                        .background {
+                            if index == 0 { RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0xFFE7E5)).frame(maxWidth: 68) }
+                        }
+                }.accessibilityAddTraits(index == 0 ? .isSelected : [])
+            }
+        }.padding(.horizontal, 10).frame(maxWidth: 550).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.milk.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
+    }
+}
