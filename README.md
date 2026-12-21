@@ -2,11 +2,11 @@
 
 # Petal Study · Focus Study
 
-**iPhone and iPad · iOS 17+ · SwiftUI · v1.0.0**
+**iPhone and iPad · iOS 17+ · SwiftUI**
 
 Choose a task, start a focus session and earn coins to decorate your own little study room.
 
-[Interactive preview](https://alec-vitalievich.github.io/Focus-Study/#preview) · [BariStore](https://alec-vitalievich.github.io/Focus-Study/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Focus-Study/releases/download/v1.0.0/PetalStudy.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Focus-Study/archive/refs/heads/main.zip)
+[Interactive preview](https://alec-vitalievich.github.io/Focus-Study/#preview) · [BariStore](https://alec-vitalievich.github.io/Focus-Study/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Focus-Study/releases/latest/download/PetalStudy.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Focus-Study/archive/refs/heads/main.zip)
 
 ## Install
 
@@ -73,3 +73,9 @@ swiftc App/Domain.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
 ```
 
 [Preview](Preview) contains simulator screenshots. Alternate outfits, room items and journal amounts in previews are examples. A new installation has no fabricated study history or friends. See [Artwork.md](Artwork.md) for the original image prompts and asset paths.
+
+## Automatic releases
+
+Push a higher three-part `CFBundleShortVersionString` and a higher integer `CFBundleVersion` in `App/Info.plist` to `main`. For example, after 1.0.0 (1), use 1.0.1 (2). Update the same two keys in `Monitor/Info.plist` in that commit. The commit subject becomes the release note.
+
+[Publish to BariStore](https://github.com/Alec-Vitalievich/Focus-Study/actions/workflows/baristore.yml) runs the logic tests, builds an unsigned device IPA and checks its contents. For a new version it creates the GitHub release, downloads and verifies the published file, then prepends the version to the existing BariStore feed. Subscribers keep the same source URL. An unchanged version only runs checks. You can also run the workflow manually on main.
