@@ -140,6 +140,7 @@ struct Profile: Codable {
     var breakMinutes = 5
     var blocking = false
     var alerts = false
+    var alertsOffered = false
     var petals = true
     var music = false
     var history: [Entry] = []
@@ -197,6 +198,42 @@ struct Profile: Codable {
             history.append(Entry(id: run.id, subject: run.subject, spans: run.spans, coins: reward))
         }
         return Receipt(run: run, coins: reward)
+    }
+}
+
+extension Profile {
+    // Saves from older versions don’t have newer settings, so those fall back to their defaults.
+    // Add every new property here. Make new properties in the nested types optional.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        balance = try c.decode(Int.self, forKey: .balance)
+        owned = try c.decode(Set<Item>.self, forKey: .owned)
+        subjects = try c.decode([Subject].self, forKey: .subjects)
+        selected = try c.decode(UUID.self, forKey: .selected)
+        history = try c.decode([Entry].self, forKey: .history)
+        current = try c.decodeIfPresent(Run.self, forKey: .current)
+        try c.read(.name, into: &name)
+        try c.read(.look, into: &look)
+        try c.read(.place, into: &place)
+        try c.read(.setup, into: &setup)
+        try c.read(.mode, into: &mode)
+        try c.read(.focusMinutes, into: &focusMinutes)
+        try c.read(.breakMinutes, into: &breakMinutes)
+        try c.read(.blocking, into: &blocking)
+        try c.read(.alerts, into: &alerts)
+        try c.read(.alertsOffered, into: &alertsOffered)
+        try c.read(.petals, into: &petals)
+        try c.read(.music, into: &music)
+        try c.read(.savedSeconds, into: &savedSeconds)
+        try c.read(.sharing, into: &sharing)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Leaves the default in place when an older save doesn’t have the key.
+    func read<T: Decodable>(_ key: Key, into value: inout T) throws {
+        if let saved = try decodeIfPresent(T.self, forKey: key) { value = saved }
     }
 }
 

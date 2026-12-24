@@ -28,6 +28,7 @@ enum Panel: String, Identifiable {
     @Published var panel: Panel?
     @Published var receipt: Receipt?
     @Published var message: String?
+    @Published var offeringAlerts = false
     let friends = CircleService()
     private var music: AVAudioPlayer?
     private var bell: AVAudioPlayer?
@@ -110,6 +111,7 @@ enum Panel: String, Identifiable {
 
     func start(together: FriendCard? = nil) {
         guard data.current == nil else { return }
+        let onHome = panel == nil
         let now = Date()
         var next = data
         if let friend = together {
@@ -122,6 +124,11 @@ enum Panel: String, Identifiable {
             next.begin(at: now, seconds: end.timeIntervalSince(now), companion: friend.name)
         } else { next.begin(at: now) }
         activate(next)
+        // Ask once, with the timer already running. A closing sheet would swallow the question.
+        if data.current != nil && onHome && canSave && !data.alerts && !data.alertsOffered {
+            data.alertsOffered = true
+            offeringAlerts = true
+        }
     }
     private func activate(_ next: Profile) {
         guard let session = next.current, let end = session.deadline else { return }
@@ -164,6 +171,14 @@ enum Panel: String, Identifiable {
         if completed { bell?.play() }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         panel = .reward
+    }
+    /// Returns false when notifications were requested but iOS doesn’t allow them.
+    func setAlerts(_ enabled: Bool) async -> Bool {
+        var granted = false
+        if enabled { granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true }
+        data.alerts = granted
+        scheduleAlert()
+        return granted || !enabled
     }
     func scheduleAlert() {
         let center = UNUserNotificationCenter.current()
