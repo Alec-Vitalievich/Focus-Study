@@ -14,6 +14,16 @@
       "localizedDescription": "Choose a task, start a focus session and earn coins to decorate your own little study room. The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities.",
       "versions": [
         {
+          "version": "1.4.1",
+          "buildVersion": "6",
+          "size": 26435014,
+          "sha256": "95666a769e8a53c748ad78619de1f49c33b45418272e1b91619c9a37eead1691",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Focus-Study/releases/download/v1.4.1/PetalStudy.ipa",
+          "date": "2026-12-24T17:07:38Z",
+          "localizedDescription": "Your room and character changes are kept when a timer ends while you edit, breaks are calmer and VoiceOver says what's selected"
+        },
+        {
           "version": "1.4.0",
           "buildVersion": "5",
           "size": 26423713,
