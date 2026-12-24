@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct DurationPage: View {
     @EnvironmentObject var studio: Studio
@@ -155,9 +156,25 @@ struct Reward: View {
     }
 }
 
+struct BackupFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    var profile: Profile
+    init(_ profile: Profile) { self.profile = profile }
+    init(configuration: ReadConfiguration) throws {
+        profile = try Backup.read(configuration.file.regularFileContents ?? Data())
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: try JSONEncoder().encode(Backup(profile: profile)))
+    }
+}
+
 struct Preferences: View {
     @EnvironmentObject var studio: Studio
     @State private var error = false
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var incoming: Profile?
+    @State private var notice: String?
     var body: some View {
         Page(title: "Settings", icon: "petal") {
             VStack(spacing: 16) {
@@ -184,9 +201,38 @@ struct Preferences: View {
             }
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))
-            Hint("You start with 120 coins. Each minute of studying earns 2 coins, or 3 with app block. Partial coins carry over. Pauses and breaks don’t earn coins.")
+            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins.")
             Text("Your data").font(.round(20, .heavy))
-            Hint("Your room, tasks and study history are stored on this device. Only friends you share with on iCloud can see your profile, study totals and current study room and finish time. Your task names and Screen Time selections stay private.")
+            Hint("Your room, tasks and study history are stored on this device.\(Edition.community ? "" : " Only friends you share with on iCloud can see your profile, study totals and current study room and finish time. Your task names and Screen Time selections stay private.")")
+            VStack(alignment: .leading, spacing: 16) {
+                Button { exporting = true } label: { Label("Save a backup", systemImage: "square.and.arrow.up") }
+                Divider()
+                Button { importing = true } label: { Label("Restore a backup", systemImage: "square.and.arrow.down") }
+                    .disabled(studio.data.current != nil)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding().tile()
+            Hint(studio.data.current == nil ? "Use a backup to move your room, coins, tasks and journal to another device." : "Finish your session before restoring a backup.")
         }
+        .fileExporter(isPresented: $exporting, document: BackupFile(studio.data), contentType: .json, defaultFilename: "Petal Study backup") { result in
+            if case .failure(let problem) = result { notice = problem.localizedDescription }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                incoming = try Backup.read(Data(contentsOf: url))
+            } catch { notice = error.localizedDescription }
+        }
+        .alert("Replace everything on this device?", isPresented: Binding(get: { incoming != nil }, set: { if !$0 { incoming = nil } }), presenting: incoming) { profile in
+            Button("Replace", role: .destructive) {
+                do { try studio.restore(profile) } catch { notice = error.localizedDescription }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { profile in
+            Text("The backup has \(profile.balance) coins and \(profile.history.count) study sessions. It replaces your current room, coins, tasks and journal.")
+        }
+        .alert("Backup", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button("OK") { notice = nil }
+        } message: { Text(notice ?? "") }
     }
 }

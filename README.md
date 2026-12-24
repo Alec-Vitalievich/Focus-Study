@@ -14,7 +14,7 @@ Open the [installation page](https://alec-vitalievich.github.io/Focus-Study/#ins
 
 The IPA is unsigned and needs a compatible signing tool. To build the unsigned package yourself, run `./BUILD-IPA.command` on a Mac with Xcode. The file appears in `IPA-Output/`.
 
-The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities.
+The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities, so the download leaves those buttons out.
 
 <br clear="right">
 
@@ -29,7 +29,7 @@ Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable s
 5. Tap the portrait or the character to edit your name, face, skin, hair, eyes, accessories and clothes. The sofa button in **My Room** opens the decorator. Pick a position and an owned item, then save the room. You can also buy and place items directly from **Shop**.
 6. **Town** changes your study location. **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
 
-The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
+The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. **Save a backup** under the gear writes your room, coins, tasks and journal to a file. **Restore a backup** opens it on another device and replaces what is there. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
 
 ## Configure your Apple developer account
 

@@ -88,6 +88,19 @@ import XCTest
         tap("Pause")
         XCTAssertTrue(app.buttons["Resume"].isHittable)
     }
+    func testBackup() {
+        open()
+        tap("Settings")
+        let save = app.buttons["Save a backup"].firstMatch
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["Restore a backup"].firstMatch.isEnabled)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Backup"
+        shot.lifetime = .keepAlways
+        add(shot)
+        save.tap()
+        XCTAssertTrue(app.buttons["Move"].firstMatch.waitForExistence(timeout: 10) || app.buttons["Save"].firstMatch.exists)
+    }
     func testAutoFinish() {
         open("finish")
         XCTAssertTrue(app.staticTexts["+2 coins"].waitForExistence(timeout: 8))

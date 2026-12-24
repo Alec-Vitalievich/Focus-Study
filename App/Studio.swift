@@ -91,6 +91,14 @@ enum Panel: String, Identifiable {
         do { try JSONEncoder().encode(data).write(to: storage, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
         catch { message = "Unable to save your changes. Check your device storage." }
     }
+    func restore(_ profile: Profile) throws {
+        guard canSave else { throw CocoaError(.fileWriteNoPermission) }
+        guard data.current == nil else { return }
+        let alerts = profile.alerts
+        data = profile
+        // Notification permission belongs to each device.
+        Task { _ = await setAlerts(alerts) }
+    }
     func sync() {
         guard data.sharing else { return }
         let snapshot = FriendCard(data)
