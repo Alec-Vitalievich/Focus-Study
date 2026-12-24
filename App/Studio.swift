@@ -34,6 +34,7 @@ enum Panel: String, Identifiable {
     private var bell: AVAudioPlayer?
     private var storage = URL.applicationSupportDirectory.appending(path: "Study.json")
     private var canSave = true
+    private var unreadable = false
 
     init() {
         do {
@@ -44,11 +45,13 @@ enum Panel: String, Identifiable {
         } catch {
             data = Profile()
             canSave = false
-            message = "Your save could not be read. It has been kept intact, and new changes won’t be saved."
+            unreadable = true
+            message = "Your save could not be read. It has been kept intact, and new changes won’t be saved. If you have a backup, restore it in Settings."
         }
         #if DEBUG
         if let value = ProcessInfo.processInfo.environment["PETAL_PREVIEW"], !value.isEmpty {
             canSave = false
+            unreadable = false
             data = Profile()
             if let destination = Place(rawValue: value) { data.place = destination }
             if value == "Tea" || value == "avatar" { data.owned.insert(.kimono); data.look.outfit = .kimono }
@@ -92,8 +95,17 @@ enum Panel: String, Identifiable {
         catch { message = "Unable to save your changes. Check your device storage." }
     }
     func restore(_ profile: Profile) throws {
-        guard canSave else { throw CocoaError(.fileWriteNoPermission) }
         guard data.current == nil else { return }
+        if unreadable {
+            // Keep the save that couldn’t be read, and start a new one from the backup.
+            if FileManager.default.fileExists(atPath: storage.path) {
+                let kept = "Study unreadable \(Int(Date().timeIntervalSince1970)).json"
+                try FileManager.default.moveItem(at: storage, to: URL.applicationSupportDirectory.appending(path: kept))
+            }
+            unreadable = false
+            canSave = true
+        }
+        guard canSave else { throw CocoaError(.fileWriteNoPermission) }
         let alerts = profile.alerts
         data = profile
         // Notification permission belongs to each device.

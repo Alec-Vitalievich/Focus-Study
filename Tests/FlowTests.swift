@@ -99,7 +99,7 @@ import XCTest
         shot.lifetime = .keepAlways
         add(shot)
         save.tap()
-        XCTAssertTrue(app.buttons["Move"].firstMatch.waitForExistence(timeout: 10) || app.buttons["Save"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["DOCPicker.actionButton"].firstMatch.waitForExistence(timeout: 30))
     }
     func testAutoFinish() {
         open("finish")
