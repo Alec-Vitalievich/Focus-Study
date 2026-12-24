@@ -54,10 +54,15 @@ struct Journal: View {
                         }
                     }
                 }
+                if summary.days.contains(where: { met($0) }) {
+                    Label("Goal met", systemImage: "checkmark").font(.round(13)).foregroundStyle(Color.sea)
+                        .accessibilityHidden(true)
+                }
                 if let day, let row = summary.days.first(where: { $0.date == day }) {
-                    Text("\(day.formatted(.dateTime.month().day()))  ·  \(timeText(row.time))").font(.round(15)).foregroundStyle(Color.rose)
+                    Text("\(day.formatted(.dateTime.month().day()))  ·  \(timeText(row.time))\(met(row) ? "  ·  Goal met" : "")").font(.round(15)).foregroundStyle(Color.rose)
                 }
             }.padding(19).tile()
+            GoalCard()
             Text("By subject").font(.round(21,.heavy))
             if summary.total == 0 {
                 Hint("No study time in this \(month ? "month" : "week"). Finish a focus session to fill in your chart.")
@@ -86,6 +91,9 @@ struct Journal: View {
             }.padding(16).tile()
         }
     }
+    private func met(_ row: (date: Date, time: Double)) -> Bool {
+        Goal.isMet(row.time, studio.data.goal(on: row.date))
+    }
     func chart(_ summary: Report) -> some View {
         let peak = max(60, summary.days.map(\.time).max() ?? 1)
         return HStack(alignment: .bottom, spacing: month ? 2 : 6) {
@@ -93,17 +101,107 @@ struct Journal: View {
                 let row = summary.days[idx]
                 let selected = row.date == day
                 let height = max(4, row.time / peak * 100)
+                let done = met(row)
                 Button { day = selected ? nil : row.date } label: {
                     VStack(spacing: 6) {
                         Capsule().fill(row.time == 0 ? Color.edge : selected ? Color.rose : Color.coral)
                             .frame(maxWidth: month ? 9 : 22).frame(height: height)
                             .frame(maxWidth: .infinity, minHeight: 100, alignment: .bottom)
+                        if !studio.data.goals.isEmpty {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 11)
+                                .overlay {
+                                    if done {
+                                        Image(systemName: "checkmark").font(.round(month ? 8 : 12, .heavy))
+                                            .foregroundStyle(Color.sea).fixedSize()
+                                    }
+                                }
+                        }
                         if !month {
                             Text(row.date.formatted(.dateTime.weekday(.narrow))).font(.round(13)).foregroundStyle(Color.malt)
                         }
                     }.contentShape(Rectangle())
-                }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))")
+                }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))\(done ? ", goal met" : "")")
             }
+        }
+    }
+}
+
+private struct GoalCard: View {
+    @EnvironmentObject var studio: Studio
+    @State private var choosing = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Daily goal").font(.round(21, .heavy))
+            if let today = studio.goalDay {
+                progress(today)
+                streaks(studio.data.streak(at: .now))
+                if studio.data.dailyGoal != today.minutes {
+                    Hint("Your \(goalText(studio.data.dailyGoal)) goal starts tomorrow.")
+                }
+            } else if !choosing {
+                Hint("If you’d like something to aim for, pick an amount of focus time for each day.")
+            }
+            if choosing {
+                choices
+            } else {
+                Button(studio.goalDay == nil ? "Set a daily goal" : "Change goal") {
+                    withAnimation(.snappy(duration: 0.24)) { choosing = true }
+                }.foregroundStyle(Color.rose).frame(minHeight: 44)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
+    }
+    private func progress(_ today: GoalDay) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("Today").foregroundStyle(Color.malt)
+                Spacer()
+                if today.met { Label("Goal met", systemImage: "checkmark.circle.fill").foregroundStyle(Color.sea) }
+            }
+            Text(today.text).font(.round(24, .heavy)).accessibilityIdentifier("goal-today")
+            GeometryReader { geo in
+                Capsule().fill(Color.edge.opacity(0.55)).overlay(alignment: .leading) {
+                    Capsule().fill(today.met ? Color.sea : Color.coral).frame(width: geo.size.width * today.fraction)
+                }
+            }.frame(height: 9).accessibilityHidden(true)
+        }
+    }
+    private func streaks(_ streak: Streak) -> some View {
+        HStack(spacing: 12) {
+            days("Current streak", streak.current)
+            days("Best streak", streak.best)
+        }
+    }
+    private func days(_ title: String, _ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.round(15)).foregroundStyle(Color.malt)
+            Text(count == 1 ? "1 day" : "\(count) days").font(.round(20, .heavy))
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 8) {
+                ForEach(Goal.choices, id: \.self) { minutes in
+                    let on = studio.data.dailyGoal == minutes
+                    Button { choose(minutes) } label: {
+                        Text(goalText(minutes)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity).frame(height: 45).tile(on)
+                    }.accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            HStack {
+                if studio.data.dailyGoal > 0 {
+                    Button("Turn off goal") { choose(0) }.foregroundStyle(Color.rose).frame(minHeight: 44)
+                    Spacer()
+                }
+                Button("Cancel") { withAnimation(.snappy(duration: 0.24)) { choosing = false } }.frame(minHeight: 44)
+            }
+            Hint("Your goal counts from today, and earlier days keep the goal they had. If you’ve already met today’s goal, a higher one starts tomorrow. Days off are fine.")
+        }
+    }
+    private func choose(_ minutes: Int) {
+        withAnimation(.snappy(duration: 0.24)) {
+            studio.data.setGoal(minutes, at: .now)
+            choosing = false
         }
     }
 }

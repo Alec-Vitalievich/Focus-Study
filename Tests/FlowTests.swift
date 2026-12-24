@@ -68,6 +68,36 @@ import XCTest
         tap("Save character")
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 4))
     }
+    func testDailyGoal() {
+        open()
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["goal"].exists)
+        tap("Journal")
+        let set = app.buttons["Set a daily goal"].firstMatch
+        XCTAssertTrue(set.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !set.isHittable { app.swipeUp() }
+        set.tap()
+        tap("30m")
+        XCTAssertTrue(app.staticTexts["0m of 30m"].waitForExistence(timeout: 4))
+        tap("Close")
+        let pill = app.buttons["goal"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 4))
+        XCTAssertTrue(pill.label.contains("0m of 30m"))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Daily goal"
+        shot.lifetime = .keepAlways
+        add(shot)
+        pill.tap()
+        let change = app.buttons["Change goal"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !change.isHittable { app.swipeUp() }
+        change.tap()
+        tap("Turn off goal")
+        XCTAssertTrue(set.waitForExistence(timeout: 4))
+        tap("Close")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 4))
+        XCTAssertFalse(pill.exists)
+    }
     func testLandscapeOnPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Requires iPad") }
         open("furnished")
@@ -99,7 +129,9 @@ import XCTest
         shot.lifetime = .keepAlways
         add(shot)
         save.tap()
-        XCTAssertTrue(app.buttons["DOCPicker.actionButton"].firstMatch.waitForExistence(timeout: 30))
+        // The system save screen names its button differently from one iOS version to the next.
+        let confirm = app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label == 'Save'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 30))
     }
     func testAutoFinish() {
         open("finish")

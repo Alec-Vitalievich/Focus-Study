@@ -122,6 +122,30 @@ struct Receipt: Identifiable {
     let id = UUID()
     let run: Run
     let coins: Int
+    /// The daily goal in minutes, when this session is the one that met it.
+    let goal: Int?
+}
+
+/// A daily goal and when it began. It counts for the whole of that day, and until the next change. Zero minutes is no goal.
+struct Goal: Codable, Equatable {
+    var from: Date
+    var minutes: Int
+    static let choices = [15, 30, 45, 60, 90, 120, 180, 240]
+    static func isMet(_ seconds: Double, _ minutes: Int) -> Bool { minutes > 0 && seconds >= Double(minutes * 60) }
+}
+
+struct GoalDay: Equatable {
+    let minutes: Int
+    let seconds: Double
+    let end: Date
+    var met: Bool { Goal.isMet(seconds, minutes) }
+    var fraction: Double { min(1, seconds / Double(minutes * 60)) }
+    var text: String { "\(timeText(seconds)) of \(goalText(minutes))" }
+}
+
+struct Streak: Equatable {
+    var current = 0
+    var best = 0
 }
 
 struct Profile: Codable {
@@ -147,6 +171,8 @@ struct Profile: Codable {
     var current: Run?
     var savedSeconds = 0.0
     var sharing = false
+    /// Oldest first. Keeping each change means a new goal doesn’t rewrite earlier days.
+    var goals: [Goal] = []
 
     init() { selected = subjects[0].id }
     var subject: Subject { subjects.first { $0.id == selected } ?? subjects[0] }
@@ -185,19 +211,112 @@ struct Profile: Codable {
         let value = credit(for: run, elapsed: run.duration - run.remaining(date))
         return Int((value + 0.000001) / 30)
     }
-    mutating func finish(at now: Date) -> Receipt? {
+    mutating func finish(at now: Date, calendar: Calendar = .current) -> Receipt? {
         guard var run = current else { return nil }
         current = nil
         run.pause(now)
         var reward = 0
+        var goal: Int?
         if run.mode == .focus, run.earnedTime > 0 {
             // One coin per 30 focused seconds, or per 20 shielded seconds. Carry fractions forward.
             reward = coinsSoFar(run, at: now)
             savedSeconds = max(0, credit(for: run, elapsed: run.earnedTime) - Double(reward * 30))
             balance += reward
-            history.append(Entry(id: run.id, subject: run.subject, spans: run.spans, coins: reward))
+            let entry = Entry(id: run.id, subject: run.subject, spans: run.spans, coins: reward)
+            goal = goalMet(by: entry, calendar: calendar)
+            history.append(entry)
         }
-        return Receipt(run: run, coins: reward)
+        return Receipt(run: run, coins: reward, goal: goal)
+    }
+}
+
+extension Profile {
+    /// The goal chosen most recently, even if it starts tomorrow. Zero is off.
+    var dailyGoal: Int { goals.last?.minutes ?? 0 }
+
+    func goal(on day: Date, calendar: Calendar = .current) -> Int {
+        let next = calendar.dayAfter(day)
+        return goals.last { $0.from < next }?.minutes ?? 0
+    }
+    /// Today’s goal and finished focus time, or nil when the goal is off.
+    func goalDay(at now: Date, calendar: Calendar = .current) -> GoalDay? {
+        let minutes = goal(on: now, calendar: calendar)
+        guard minutes > 0, dailyGoal > 0 else { return nil }
+        let day = calendar.wholeDay(now)
+        return GoalDay(minutes: minutes, seconds: history.time(in: day), end: day.end)
+    }
+    /// The new goal counts from today. If today’s goal is already met, a higher goal or none starts tomorrow, so today still counts.
+    mutating func setGoal(_ minutes: Int, at now: Date, calendar: Calendar = .current) {
+        let value = min(1440, max(0, minutes))
+        var day = calendar.wholeDay(now)
+        let today = goal(on: now, calendar: calendar)
+        if Goal.isMet(history.time(in: day), today) && (value == 0 || value > today) {
+            day = calendar.wholeDay(day.end)
+        }
+        goals.removeAll { $0.from >= day.start }
+        // Midday keeps the change on the same date after most time zone changes.
+        if dailyGoal != value { goals.append(Goal(from: day.start.addingTimeInterval(day.duration / 2), minutes: value)) }
+    }
+    func streak(at now: Date, calendar: Calendar = .current) -> Streak {
+        var result = Streak()
+        let today = calendar.startOfDay(for: now), tomorrow = calendar.dayAfter(now)
+        guard let first = goals.first, first.from < tomorrow else { return result }
+        let period = DateInterval(start: calendar.startOfDay(for: first.from), end: tomorrow)
+        var run = 0
+        var last: Date?
+        for (day, seconds) in history.byDay(in: period, calendar: calendar).sorted(by: { $0.key < $1.key })
+        where Goal.isMet(seconds, goal(on: day, calendar: calendar)) {
+            if let last, calendar.dayAfter(last) == day { run += 1 } else { run = 1 }
+            result.best = max(result.best, run)
+            last = day
+        }
+        // Today isn’t over, so a streak that reached yesterday is still going.
+        if let last, last == today || calendar.dayAfter(last) == today { result.current = run }
+        return result
+    }
+    /// Call before the entry joins the history.
+    private func goalMet(by entry: Entry, calendar: Calendar) -> Int? {
+        guard !goals.isEmpty, let first = entry.spans.map(\.start).min(), let last = entry.spans.map(\.end).max() else { return nil }
+        for day in [entry].byDay(in: DateInterval(start: first, end: last), calendar: calendar).keys.sorted(by: >) {
+            let minutes = goal(on: day, calendar: calendar)
+            let range = calendar.wholeDay(day)
+            if !Goal.isMet(history.time(in: range), minutes), Goal.isMet((history + [entry]).time(in: range), minutes) { return minutes }
+        }
+        return nil
+    }
+}
+
+extension Calendar {
+    /// Some days start at 1:00 when the clocks change, so this always looks up the real start.
+    func dayAfter(_ date: Date) -> Date {
+        let start = startOfDay(for: date)
+        return startOfDay(for: self.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(90000))
+    }
+    func wholeDay(_ date: Date) -> DateInterval { DateInterval(start: startOfDay(for: date), end: dayAfter(date)) }
+}
+
+extension Array where Element == Entry {
+    // Adding up dates leaves tiny errors, so totals are rounded to the millisecond.
+    func time(in range: DateInterval) -> Double {
+        (reduce(0) { $0 + $1.total(range) } * 1000).rounded() / 1000
+    }
+    /// Focus time for each local day, keyed by the start of the day.
+    func byDay(in period: DateInterval, calendar: Calendar) -> [Date: Double] {
+        var days = [Date: Double]()
+        for entry in self {
+            for span in entry.spans where span.overlap(period) > 0 {
+                var cursor = calendar.startOfDay(for: Swift.max(period.start, span.start))
+                let end = Swift.min(span.end, period.end)
+                while cursor < end {
+                    let next = calendar.dayAfter(cursor)
+                    guard next > cursor else { break }
+                    let start = Swift.max(cursor, period.start)
+                    days[cursor, default: 0] += span.overlap(DateInterval(start: start, end: Swift.max(start, Swift.min(next, period.end))))
+                    cursor = next
+                }
+            }
+        }
+        return days.mapValues { ($0 * 1000).rounded() / 1000 }
     }
 }
 
@@ -227,6 +346,7 @@ extension Profile {
         try c.read(.music, into: &music)
         try c.read(.savedSeconds, into: &savedSeconds)
         try c.read(.sharing, into: &sharing)
+        try c.read(.goals, into: &goals)
     }
 }
 
@@ -272,7 +392,8 @@ extension Profile {
         subjects.contains { $0.id == selected } && Set(subjects.map(\.id)).count == subjects.count &&
         Set(history.map(\.id)).count == history.count && history.allSatisfy { $0.coins >= 0 && $0.spans.allSatisfy { $0.duration >= 0 } } &&
         balance >= 0 && savedSeconds >= 0 && (1...240).contains(focusMinutes) && (1...240).contains(breakMinutes) &&
-        setup.allSatisfy { $0.value.kind == $0.key.kind && owned.contains($0.value) }
+        setup.allSatisfy { $0.value.kind == $0.key.kind && owned.contains($0.value) } &&
+        goals.allSatisfy { (0...1440).contains($0.minutes) } && zip(goals, goals.dropFirst()).allSatisfy { $0.from < $1.from }
     }
 }
 
@@ -286,24 +407,17 @@ struct Report {
     init(_ history: [Entry], around date: Date, month: Bool, calendar: Calendar = .current) {
         period = calendar.dateInterval(of: month ? .month : .weekOfYear, for: date)!
         var day = period.start
-        var byDay = [Date: Double]()
+        let byDay = history.byDay(in: period, calendar: calendar)
         for entry in history {
             let seconds = entry.total(period)
             guard seconds > 0 else { continue }
             sessions += 1
             totals[entry.subject, default: 0] += seconds
-            for span in entry.spans where span.overlap(period) > 0 {
-                var cursor = max(period.start, calendar.startOfDay(for: span.start))
-                while cursor < min(span.end, period.end) {
-                    guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
-                    byDay[cursor, default: 0] += span.overlap(DateInterval(start: cursor, end: next))
-                    cursor = next
-                }
-            }
         }
         while day < period.end {
             days.append((day, byDay[day, default: 0]))
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            let next = calendar.dayAfter(day)
+            guard next > day else { break }
             day = next
         }
     }
@@ -314,6 +428,10 @@ func timeText(_ seconds: Double) -> String {
     if value > 0 && value < 60 { return "\(value)s" }
     if value < 3600 { return "\(value / 60)m" }
     return "\(value / 3600)h \(value % 3600 / 60)m"
+}
+
+func goalText(_ minutes: Int) -> String {
+    minutes >= 60 && minutes % 60 == 0 ? "\(minutes / 60)h" : timeText(Double(minutes * 60))
 }
 
 func clockText(_ seconds: Double) -> String {
