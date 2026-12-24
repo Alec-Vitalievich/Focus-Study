@@ -129,7 +129,9 @@ import XCTest
         shot.lifetime = .keepAlways
         add(shot)
         save.tap()
-        XCTAssertTrue(app.buttons["DOCPicker.actionButton"].firstMatch.waitForExistence(timeout: 30))
+        // The system save screen names its button differently from one iOS version to the next.
+        let confirm = app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label == 'Save'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 30))
     }
     func shot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
