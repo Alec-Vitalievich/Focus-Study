@@ -4,15 +4,78 @@ extension Color {
     init(hex value: UInt32) {
         self.init(red: Double(value >> 16 & 255) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255)
     }
-    static let cocoa = Color(hex: 0x54372F)
-    static let malt = Color(hex: 0x89685B)
-    static let rose = Color(hex: 0xCF5569)
-    static let coral = Color(hex: 0xF88191)
-    static let blush = Color(hex: 0xFFE1E1)
-    static let paper = Color(hex: 0xFFFAF0)
-    static let milk = Color(hex: 0xFFFDF8)
-    static let edge = Color(hex: 0xF0DCCD)
-    static let sea = Color(hex: 0x418573)
+    init(light: UInt32, dark: UInt32) {
+        let day = UIColor(Color(hex: light)), night = UIColor(Color(hex: dark))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
+    }
+    /// Only shows in dark mode.
+    init(night value: UInt32, opacity: Double = 1) {
+        let night = UIColor(Color(hex: value).opacity(opacity))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : .clear })
+    }
+    // Text and icons. Rose and sea get lighter at night, so white sits on roseFill and seaFill instead.
+    static let cocoa = Color(light: 0x54372F, dark: 0xF6E6D9)
+    static let malt = Color(light: 0x89685B, dark: 0xCDB2A3)
+    static let rose = Color(light: 0xCF5569, dark: 0xFF9DAA)
+    static let sea = Color(light: 0x418573, dark: 0x8CCFB7)
+    static let coral = Color(light: 0xF88191, dark: 0xE27786)
+    static let roseFill = Color(light: 0xCF5569, dark: 0xB24A5D)
+    static let seaFill = Color(light: 0x418573, dark: 0x4A9580)
+    // Surfaces, from the back to the front.
+    static let paper = Color(light: 0xFFFAF0, dark: 0x211613)
+    static let milk = Color(light: 0xFFFDF8, dark: 0x30221D)
+    static let raised = Color(light: 0xFFFDF8, dark: 0x5A4137)
+    static let blush = Color(light: 0xFFE1E1, dark: 0x4C2C2E)
+    static let edge = Color(light: 0xF0DCCD, dark: 0x5C463C)
+    static let rim = Color(light: 0xFFFFFF, dark: 0x6A5248)
+    static let shade = Color(light: 0x54372F, dark: 0x000000)
+    // The character has a dark outline and often dark hair, so it keeps a softly lit backdrop at night.
+    static let portrait = Color(night: 0xBC9088)
+    static let swatchEdge = Color(night: 0x9A7F73)
+    // Evening light for the painted scenes.
+    static let dusk = Color(night: 0x1D1024, opacity: 0.54)
+    static let evening = Color(night: 0x1D1024, opacity: 0.32)
+    static let lamplight = Color(night: 0xFFB066, opacity: 0.24)
+}
+
+enum Appearance: String, CaseIterable {
+    case automatic = "Automatic", light = "Light", dark = "Dark"
+    static let setting = "appearance"
+    var style: UIUserInterfaceStyle {
+        switch self {
+        case .automatic: return .unspecified
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// Applies the chosen appearance to the whole window, so sheets, alerts and the keyboard follow it too.
+/// A sheet that is already open can miss a change back to Automatic with preferredColorScheme.
+struct WindowAppearance: UIViewRepresentable {
+    let appearance: Appearance
+    final class Probe: UIView {
+        var style = UIUserInterfaceStyle.unspecified
+        func apply() {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+    }
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.isUserInteractionEnabled = false
+        view.style = appearance.style
+        return view
+    }
+    func updateUIView(_ view: Probe, context: Context) {
+        view.style = appearance.style
+        // Wait until SwiftUI has finished this update before changing the window.
+        DispatchQueue.main.async { view.apply() }
+    }
 }
 
 extension Font {
@@ -102,6 +165,11 @@ struct Action: View {
     var height: CGFloat = 54
     var action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    // Deeper at night, so the button isn’t the brightest thing on the screen.
+    private var top: Color { mint ? Color(light: 0x80C9AF, dark: 0x3E826E) : Color(light: 0xFF939C, dark: 0xBE5266) }
+    private var bottom: Color { mint ? Color(light: 0x5BAB93, dark: 0x34705F) : Color(light: 0xF87687, dark: 0xAC4559) }
+    private var base: Color { mint ? Color(light: 0x418573, dark: 0x234E42) : Color(light: 0xDB596F, dark: 0x7A2F3F) }
+    private var glow: Color { mint ? Color(light: 0x418573, dark: 0x000000) : Color(light: 0xCF5569, dark: 0x000000) }
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
@@ -110,24 +178,27 @@ struct Action: View {
             }
             .foregroundStyle(.white).shadow(color: .black.opacity(0.09), radius: 1, y: 1)
             .frame(maxWidth: .infinity).frame(height: height)
-            .background(LinearGradient(colors: mint ? [Color(hex: 0x80C9AF), Color(hex: 0x5BAB93)] :
-                                         [Color(hex: 0xFF939C), Color(hex: 0xF87687)], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.23), lineWidth: 1.5))
-            .background(Capsule().fill(mint ? Color.sea : Color(hex: 0xDB596F)).offset(y: 4))
-            .shadow(color: (mint ? Color.sea : Color.rose).opacity(0.14), radius: 4, y: 5)
+            .background(Capsule().fill(base).offset(y: 4))
+            .shadow(color: glow.opacity(0.14), radius: 4, y: 5)
         }.buttonStyle(Bounce()).opacity(enabled ? 1 : 0.45).padding(.bottom, 4)
     }
 }
 
 extension View {
     func tile(_ selected: Bool = false, radius: CGFloat = 20) -> some View {
-        self.background(selected ? Color(hex: 0xFFF0EC) : .milk, in: RoundedRectangle(cornerRadius: radius))
+        self.background(selected ? Color(light: 0xFFF0EC, dark: 0x46292A) : .milk, in: RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(selected ? Color.coral : Color.edge, lineWidth: selected ? 2 : 1.3))
+    }
+    /// A lit backdrop for the character on dark tiles. It’s clear in light mode.
+    func portrait(inset: CGFloat = 0) -> some View {
+        self.background(RoundedRectangle(cornerRadius: 14).fill(Color.portrait).padding(.horizontal, inset))
     }
     func floating() -> some View {
         self.background(Color.milk, in: Capsule())
-            .overlay(Capsule().strokeBorder(.white, lineWidth: 1.6))
-            .shadow(color: Color(hex: 0x6E3013).opacity(0.22), radius: 3, y: 3)
+            .overlay(Capsule().strokeBorder(Color.rim, lineWidth: 1.6))
+            .shadow(color: Color(light: 0x6E3013, dark: 0x000000).opacity(0.22), radius: 3, y: 3)
     }
 }
 
@@ -184,10 +255,10 @@ struct PickerBar: View {
                     Text(labels[i]).font(.round(15)).lineLimit(1).minimumScaleFactor(0.75)
                         .foregroundStyle(index == i ? Color.rose : Color.malt)
                         .frame(maxWidth: .infinity).frame(height: 38)
-                        .background(index == i ? Color.milk : .clear, in: Capsule())
+                        .background(index == i ? Color.raised : .clear, in: Capsule())
                 }.accessibilityAddTraits(index == i ? .isSelected : [])
             }
-        }.padding(4).background(Color(hex: 0xF6E8DB), in: Capsule())
+        }.padding(4).background(Color(light: 0xF6E8DB, dark: 0x35261F), in: Capsule())
     }
 }
 

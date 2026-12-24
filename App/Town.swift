@@ -13,7 +13,8 @@ struct Town: View {
                 } label: {
                     ZStack(alignment: .bottomLeading) {
                         Color.clear.frame(height: 146)
-                            .overlay { Image(uiImage: Art.image(place.rawValue)).resizable().scaledToFill() }.clipped()
+                            .overlay { Image(uiImage: Art.image(place.rawValue)).resizable().scaledToFill() }
+                            .overlay(Color.dusk).clipped()
                         LinearGradient(colors: [.clear,.black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
                         HStack {
                             Text(place.title).font(.round(21, .heavy)).foregroundStyle(.white)
@@ -41,9 +42,9 @@ struct Wardrobe: View {
         Page(title: "My character", icon: "petal") {
             HStack(spacing: 10) {
                 ZStack {
-                    Circle().fill(Color(hex: 0xFFDBD8)).frame(width: 120, height: 120)
+                    Circle().fill(Color(light: 0xFFDBD8, dark: 0xBC9088)).frame(width: 120, height: 120)
                     Sticker("petal", 29).rotationEffect(.degrees(-28)).offset(x: -57, y: -39)
-                    Avatar(look: look).frame(width: 129).shadow(color: .cocoa.opacity(0.17), radius: 2,y: 3)
+                    Avatar(look: look).frame(width: 129).shadow(color: .shade.opacity(0.17), radius: 2,y: 3)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Name").font(.round(15)).foregroundStyle(Color.malt)
@@ -53,7 +54,7 @@ struct Wardrobe: View {
                     }.padding(12).tile(radius: 14)
                 }
             }.padding(.leading, 6).padding(.trailing, 16).frame(maxWidth: .infinity)
-                .background(Color(hex: 0xFFEDE3), in: RoundedRectangle(cornerRadius: 25))
+                .background(Color(light: 0xFFEDE3, dark: 0x3B2925), in: RoundedRectangle(cornerRadius: 25))
             PickerBar(labels: ["Face", "Hair", "Extras", "Clothes"], index: $tab)
             switch tab {
             case 0:
@@ -70,7 +71,7 @@ struct Wardrobe: View {
                     ForEach(Item.allCases.filter { $0.kind == .outfit && studio.data.owned.contains($0) }) { item in
                         Button { look.outfit = item } label: {
                             VStack {
-                                Avatar(look: sample(item)).frame(width: 76)
+                                Avatar(look: sample(item)).frame(width: 76).portrait()
                                 Text(item.details.name).font(.round(13)).minimumScaleFactor(0.75).lineLimit(1)
                             }.frame(maxWidth: .infinity).padding(.vertical, 9).tile(item == look.outfit)
                         }
@@ -104,7 +105,7 @@ struct Wardrobe: View {
             HStack(spacing: 5) {
                 ForEach(values.indices, id: \.self) { i in
                     Button { index.wrappedValue = i } label: {
-                        Circle().fill(Color(hex: values[i])).padding(4)
+                        Circle().fill(Color(hex: values[i])).overlay(Circle().strokeBorder(Color.swatchEdge, lineWidth: 1.5)).padding(4)
                             .overlay(Circle().strokeBorder(i == index.wrappedValue ? Color.rose : .clear,lineWidth: 2))
                             .frame(maxWidth: 48).frame(height: 46)
                     }.accessibilityLabel("\(title) \(i + 1)").accessibilityAddTraits(i == index.wrappedValue ? .isSelected : [])
@@ -121,7 +122,7 @@ struct Wardrobe: View {
                         VStack(spacing: 1) {
                             Color.clear.frame(height: 60).overlay(alignment: .top) {
                                 Avatar(look: sample(kp,i)).frame(width: 78, height: 87.75).offset(y: -2)
-                            }.clipped()
+                            }.clipped().portrait(inset: 4)
                             Text(values[i]).font(.round(13)).lineLimit(1).minimumScaleFactor(0.68)
                         }.padding(.vertical, 6).frame(maxWidth: .infinity).tile(look[keyPath: kp] == i, radius: 16)
                     }
@@ -211,7 +212,7 @@ struct Shop: View {
                     } label: {
                         VStack(spacing: 6) {
                             if item.kind == .outfit {
-                                Avatar(look: wearing(item)).frame(width: 110).frame(height: 118)
+                                Avatar(look: wearing(item)).frame(width: 110).frame(height: 118).portrait()
                             } else { Sticker(item.id, 118) }
                             Text(item.details.name).font(.round(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
                             Group {

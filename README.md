@@ -29,6 +29,7 @@ Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable s
 5. Tap the portrait or the character to edit your name, face, skin, hair, eyes, accessories and clothes. The sofa button in **My Room** opens the decorator. Pick a position and an owned item, then save the room. You can also buy and place items directly from **Shop**.
 6. **Town** changes your study location. **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
 7. **Set a daily goal** in the **Journal** if you'd like one, from 15 minutes to 4 hours. It is off until you choose it. Today's progress then appears on the home screen, and the Journal shows your current and best streaks and ticks the days that met the goal.
+8. **Appearance** under the gear switches between light and dark. Automatic follows the device. In dark mode the rooms are dimmed to an evening light. The choice stays on each device and isn't part of a backup.
 
 The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. The daily goal counts finished focus time only and doesn't earn coins. Each day keeps the goal it had, so changing the goal doesn't affect earlier days. A new goal counts from today, but if today's goal is already met, raising it or turning it off starts tomorrow. Today never breaks a streak before it ends. **Save a backup** under the gear writes your room, coins, tasks, daily goal and journal to a file. **Restore a backup** opens it on another device and replaces what is there. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
 
@@ -64,7 +65,7 @@ The app uses a private CloudKit zone per circle with an invite-only zone share. 
 
 ## Verification
 
-The UI tests run from **Product → Test** in Xcode using isolated preview state. The iPad test checks rotation and break controls. The remaining flows exercise timer changes, pause and resume, early stop, automatic rewards, tasks, travel, character editing, purchases, room decoration, the journal and the daily goal. CloudKit and Screen Time still need the account and hardware checks above.
+The UI tests run from **Product → Test** in Xcode using isolated preview state. The iPad test checks rotation and break controls. The remaining flows exercise timer changes, pause and resume, early stop, automatic rewards, tasks, travel, character editing, purchases, room decoration, the journal, the daily goal and dark mode. CloudKit and Screen Time still need the account and hardware checks above.
 
 The standalone logic checks run from this directory on a Mac with Swift installed.
 
