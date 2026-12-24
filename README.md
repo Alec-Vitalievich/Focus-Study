@@ -25,7 +25,7 @@ Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable s
 1. Open [PetalStudy.xcodeproj](PetalStudy.xcodeproj) in Xcode. Use the **PetalStudy** scheme.
 2. Choose an installed iPhone or iPad simulator and press **⌘R**. The app is designed for portrait on iPhone and both orientations on iPad.
 3. Tap **Math** to select or create a colored task. Tap the timer digits to choose any whole minute from 1 through 240. The plus and minus controls make quick changes. Focus and break durations are remembered separately.
-4. Tap **Start focus**. Pause, resume or stop early as needed. A completed session offers a break, and a completed break offers a focus session. Notifications are optional under the gear.
+4. Tap **Start focus**. Pause, resume or stop early as needed. A completed session offers a break, and a completed break offers a focus session. The first session offers a notification for when time is up. You can change this under the gear.
 5. Tap the portrait or the character to edit your name, face, skin, hair, eyes, accessories and clothes. The sofa button in **My Room** opens the decorator. Pick a position and an owned item, then save the room. You can also buy and place items directly from **Shop**.
 6. **Town** changes your study location. **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
 

@@ -1,5 +1,4 @@
 import SwiftUI
-import UserNotifications
 
 struct DurationPage: View {
     @EnvironmentObject var studio: Studio
@@ -168,11 +167,7 @@ struct Preferences: View {
                 Divider()
                 Toggle("Timer notifications", isOn: Binding(get: { studio.data.alerts }, set: { enabled in
                     Task { @MainActor in
-                        var granted = false
-                        if enabled { granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true }
-                        studio.data.alerts = granted
-                        error = enabled && !granted
-                        studio.scheduleAlert()
+                        error = await !studio.setAlerts(enabled)
                     }
                 }))
                 if error {

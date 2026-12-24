@@ -84,6 +84,16 @@ struct Home: View {
         .alert("Petal Study", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
             Button("OK") { studio.message = nil }
         } message: { Text(studio.message ?? "") }
+        .alert("Get a notification when time’s up?", isPresented: $studio.offeringAlerts) {
+            Button("Not now", role: .cancel) {}
+            Button("Notify me") {
+                Task {
+                    if await !studio.setAlerts(true) {
+                        studio.message = "Notifications are off for Petal Study. You can allow them in the Settings app."
+                    }
+                }
+            }
+        } message: { Text("Your timer has started. Petal Study can let you know when it ends, even if your phone is locked.") }
     }
 
     @ViewBuilder func destination(_ page: Panel) -> some View {

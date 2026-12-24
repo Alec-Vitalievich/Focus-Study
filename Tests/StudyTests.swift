@@ -1,5 +1,36 @@
 import Foundation
 
+/// Opens a save written by Petal Study 1.0.0. Add a file for each release that changes the saved data.
+func checkSaves() throws {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Saves/1.0.0.json")
+    let old = try Data(contentsOf: file)
+    let p = try JSONDecoder().decode(Profile.self, from: old)
+    precondition(p.name == "Fern" && p.look.hair == 2 && p.look.outfit == .mint && p.place == .library)
+    precondition(p.balance == 270 && p.owned.contains(.lamp) && p.setup == [.left: .lamp, .right: .mug])
+    precondition(p.subject.name == "Reading" && p.subjects[2].archived && p.history[0].coins == 20 && p.savedSeconds == 10)
+    precondition(p.mode == .rest && p.focusMinutes == 45 && p.breakMinutes == 10 && p.current?.earnedTime == 100)
+    precondition(p.blocking && p.alerts && !p.petals && p.music && p.sharing)
+    // Added after 1.0.0, so the old save doesn’t have it.
+    precondition(!p.alertsOffered)
+    var offered = p
+    offered.alertsOffered = true
+    offered = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(offered))
+    precondition(offered.alertsOffered)
+    // Every property must be read back, so a new one has to be added to init(from:).
+    precondition(Mirror(reflecting: p).children.count == 20)
+
+    let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
+    func open(without keys: String...) throws -> Profile {
+        try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: json.filter { !keys.contains($0.key) }))
+    }
+    let missing = try open(without: "name", "look", "place", "setup", "mode", "focusMinutes", "breakMinutes", "blocking",
+                           "alerts", "petals", "music", "savedSeconds", "sharing", "current")
+    precondition(missing.balance == 270 && missing.history.count == 1 && missing.selected == p.selected)
+    precondition(missing.name == "Mika" && missing.focusMinutes == 25 && missing.petals && missing.current == nil)
+    // A file without coins or history is not a Petal Study save.
+    precondition((try? open(without: "balance")) == nil && (try? open(without: "history")) == nil)
+}
+
 @main struct StudyTests {
     static func main() throws {
         var p = Profile()
@@ -52,6 +83,7 @@ import Foundation
         precondition(p.minutes == 1)
         p.minutes = 241
         precondition(p.minutes == 240 && p.breakMinutes == 5)
-        print("Passed study, break, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
+        try checkSaves()
+        print("Passed study, break, older save, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
     }
 }
