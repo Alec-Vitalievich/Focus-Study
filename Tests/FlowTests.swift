@@ -133,6 +133,64 @@ import XCTest
         let confirm = app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label == 'Save'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 30))
     }
+    func shot(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+    /// The screen’s average brightness, from 0 to 1.
+    func brightness() throws -> Double {
+        let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let side = 24
+        let context = try XCTUnwrap(CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return (0..<side * side).reduce(0.0) { $0 + Double(pixels[$1]) } / Double(side * side * 255)
+    }
+    func checkDark(_ name: String) throws {
+        sleep(1)
+        shot(name)
+        XCTAssertLessThan(try brightness(), 0.45, name)
+    }
+    func testDarkMode() throws {
+        open()
+        tap("Settings")
+        XCTAssertTrue(app.buttons["Automatic"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Automatic"].isSelected)
+        tap("Dark")
+        XCTAssertTrue(app.buttons["Dark"].isSelected)
+        // Settings is a sheet, so this also checks that an open sheet changes.
+        try checkDark("Dark settings")
+        tap("Close")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        try checkDark("Dark home")
+        tap("Journal")
+        XCTAssertTrue(app.buttons["Month"].waitForExistence(timeout: 5))
+        try checkDark("Dark journal")
+        tap("Close")
+        sleep(1)
+        tap("Shop")
+        XCTAssertTrue(app.buttons["item-lamp"].waitForExistence(timeout: 5))
+        try checkDark("Dark shop")
+        tap("Clothes")
+        try checkDark("Dark clothes")
+        tap("Close")
+        sleep(1)
+        tap("Start focus")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        try checkDark("Dark timer")
+        tap("Settings")
+        tap("Light")
+        XCTAssertTrue(app.buttons["Light"].isSelected)
+        sleep(1)
+        shot("Light settings")
+        XCTAssertGreaterThan(try brightness(), 0.6)
+        tap("Automatic")
+        XCTAssertTrue(app.buttons["Automatic"].isSelected)
+    }
     func testAutoFinish() {
         open("finish")
         XCTAssertTrue(app.staticTexts["+2 coins"].waitForExistence(timeout: 8))

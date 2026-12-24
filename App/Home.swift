@@ -4,10 +4,19 @@ import Combine
 @main struct PetalStudyApp: App {
     @UIApplicationDelegateAdaptor(PetalDelegate.self) private var delegate
     @StateObject private var studio = Studio()
+    @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
+    #if DEBUG
+    init() {
+        // Previews and UI tests always start on Automatic.
+        if let value = ProcessInfo.processInfo.environment["PETAL_PREVIEW"], !value.isEmpty {
+            UserDefaults.standard.removeObject(forKey: Appearance.setting)
+        }
+    }
+    #endif
     var body: some Scene {
         WindowGroup {
             Home().environmentObject(studio).environmentObject(studio.friends)
-                .preferredColorScheme(.light)
+                .background(WindowAppearance(appearance: appearance))
         }
     }
 }
@@ -60,8 +69,8 @@ struct Home: View {
                     .frame(width: w, height: tray)
                     .background(Color.paper, in: UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34))
                     .background(alignment: .top) {
-                        UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34).fill(.white)
-                            .offset(y: -2).shadow(color: Color.cocoa.opacity(0.16), radius: 8, y: -3)
+                        UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34).fill(Color.rim)
+                            .offset(y: -2).shadow(color: Color.shade.opacity(0.16), radius: 8, y: -3)
                     }
                     .offset(y: height)
                 }
@@ -122,13 +131,13 @@ struct Home: View {
                         Avatar(look: studio.data.look)
                             .frame(width: 58).offset(y: 5)
                             .frame(width: 46, height: 46)
-                            .background(Color.blush).clipShape(Circle())
-                            .overlay(Circle().strokeBorder(.white, lineWidth: 3))
-                            .shadow(color: .cocoa.opacity(0.28), radius: 2, y: 3)
+                            .background(Color(light: 0xFFE1E1, dark: 0xBC9088)).clipShape(Circle())
+                            .overlay(Circle().strokeBorder(Color.rim, lineWidth: 3))
+                            .shadow(color: .shade.opacity(0.28), radius: 2, y: 3)
                             .overlay(alignment: .bottomTrailing) {
                                 Image(systemName: "pencil").font(.round(11, .heavy)).foregroundStyle(.white)
-                                    .frame(width: 17, height: 17).background(Color.rose, in: Circle())
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: 1)).offset(x: 1, y: 1)
+                                    .frame(width: 17, height: 17).background(Color.roseFill, in: Circle())
+                                    .overlay(Circle().strokeBorder(Color.rim, lineWidth: 1)).offset(x: 1, y: 1)
                             }
                     }.accessibilityLabel("Edit my character")
                     Button { studio.panel = .shop } label: {
@@ -209,7 +218,7 @@ private struct TimerTray: View {
                     Text(run.started == nil ? "Paused" : (focus ? "Focusing" : "On a break")).font(.round(18, .heavy))
                     if let partner = run.companion { Text("with \(partner)").font(.round(15)).lineLimit(1) }
                 }.padding(.horizontal, 20).frame(height: compact ? 39 : 46)
-                    .background(focus ? Color.blush : Color(hex: 0xDEF1E7), in: Capsule())
+                    .background(focus ? Color.blush : Color(light: 0xDEF1E7, dark: 0x26443A), in: Capsule())
             } else {
                 HStack(spacing: 5) {
                     ForEach(Mode.allCases, id: \.self) { mode in
@@ -223,11 +232,11 @@ private struct TimerTray: View {
                                     .foregroundStyle(on ? Color.cocoa : Color.malt)
                             }
                             .frame(maxWidth: .infinity).frame(height: compact ? 35 : 40)
-                            .background(on ? (focus ? Color(hex: 0xFFCFD2) : Color(hex: 0xBFE5D1)) : .clear, in: Capsule())
+                            .background(on ? (focus ? Color(light: 0xFFCFD2, dark: 0x6B3A40) : Color(light: 0xBFE5D1, dark: 0x31594C)) : .clear, in: Capsule())
                         }.accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }.padding(4).frame(maxWidth: big ? 314 : 270)
-                    .background(Color(hex: 0xF7EBDD), in: Capsule())
+                    .background(Color(light: 0xF7EBDD, dark: 0x35261F), in: Capsule())
             }
             Spacer(minLength: 1)
             HStack(spacing: compact ? 8 : 13) {
@@ -264,7 +273,7 @@ private struct TimerTray: View {
                                 Image(systemName: data.blocking ? "shield.fill" : "shield.lefthalf.filled")
                                     .foregroundStyle(data.blocking ? Color.sea : Color.malt)
                                 Text("App block")
-                                Capsule().fill(data.blocking ? Color.sea : Color(hex: 0xDDCDC0)).frame(width: 31, height: 19)
+                                Capsule().fill(data.blocking ? Color.seaFill : Color(light: 0xDDCDC0, dark: 0x826C60)).frame(width: 31, height: 19)
                                     .overlay(alignment: data.blocking ? .trailing : .leading) {
                                         Circle().fill(.white).padding(2.4)
                                     }
@@ -355,7 +364,7 @@ private struct Dock: View {
                         Text(name).font(.round(small ? 12 : 13, .heavy)).foregroundStyle(index == 0 ? Color.rose : .malt)
                     }.frame(maxWidth: .infinity).padding(.vertical, 4)
                         .background {
-                            if index == 0 { RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0xFFE7E5)).frame(maxWidth: 68) }
+                            if index == 0 { RoundedRectangle(cornerRadius: 20).fill(Color(light: 0xFFE7E5, dark: 0x4C2C2E)).frame(maxWidth: 68) }
                         }
                 }.accessibilityAddTraits(index == 0 ? .isSelected : [])
             }

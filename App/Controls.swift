@@ -174,11 +174,15 @@ struct BackupFile: FileDocument {
 
 struct Preferences: View {
     @EnvironmentObject var studio: Studio
+    @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     @State private var error = false
     @State private var exporting = false
     @State private var importing = false
     @State private var incoming: Profile?
     @State private var notice: String?
+    private var appearanceIndex: Binding<Int> {
+        Binding(get: { Appearance.allCases.firstIndex(of: appearance) ?? 0 }, set: { appearance = Appearance.allCases[$0] })
+    }
     var body: some View {
         Page(title: "Settings", icon: "petal") {
             VStack(spacing: 16) {
@@ -195,13 +199,20 @@ struct Preferences: View {
                     Hint("Allow notifications for Petal Study in Settings to hear when a session ends in the background.")
                     Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
                 }
-            }.padding().tile().tint(.sea)
-            Text("Timer defaults").font(.round(20, .heavy))
-            ForEach(Mode.allCases, id: \.self) { mode in
-                let focus = mode == .focus
-                Stepper(value: focus ? $studio.data.focusMinutes : $studio.data.breakMinutes, in: 1...240) {
-                    Text("\(mode.rawValue)  ·  \(focus ? studio.data.focusMinutes : studio.data.breakMinutes) min")
-                }.padding().tile()
+            }.padding().tile().tint(.seaFill)
+            Group {
+                Text("Appearance").font(.round(20, .heavy))
+                PickerBar(labels: Appearance.allCases.map(\.rawValue), index: appearanceIndex)
+                Hint("Automatic follows your device.")
+            }
+            Group {
+                Text("Timer defaults").font(.round(20, .heavy))
+                ForEach(Mode.allCases, id: \.self) { mode in
+                    let focus = mode == .focus
+                    Stepper(value: focus ? $studio.data.focusMinutes : $studio.data.breakMinutes, in: 1...240) {
+                        Text("\(mode.rawValue)  ·  \(focus ? studio.data.focusMinutes : studio.data.breakMinutes) min")
+                    }.padding().tile()
+                }
             }
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))

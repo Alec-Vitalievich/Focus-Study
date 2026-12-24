@@ -233,7 +233,7 @@ struct FriendsPage: View {
     var body: some View {
         Page(title: "Friends", icon: "Friends") {
             HStack(spacing: 12) {
-                Avatar(look: me.look).frame(width: 75)
+                Avatar(look: me.look).frame(width: 75).portrait()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("\(me.name) · You").font(.round(19, .heavy))
                     Text(me.summary).foregroundStyle(Color.malt).font(.round(14))
@@ -269,7 +269,7 @@ struct FriendsPage: View {
                     if circle.members.isEmpty { Hint("Waiting for a friend. Open the invite to share it again.") }
                     ForEach(circle.members) { card in
                         HStack {
-                            Avatar(look: card.look).frame(width: 66)
+                            Avatar(look: card.look).frame(width: 66).portrait()
                             VStack(alignment: .leading) {
                                 Text(String(card.name.prefix(24))).font(.round(18,.heavy))
                                 Text(card.summary).font(.round(14)).foregroundStyle(Color.malt)

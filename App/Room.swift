@@ -43,6 +43,11 @@ struct Room: View {
                     furniture(.floor, size: scale * 0.37, x: w / 2 - scale * 0.345, base: top + scale * 0.145)
                     furniture(.corner, size: scale * 0.36, x: w / 2 + scale * 0.35, base: top + scale * 0.145)
                 }
+                Group {
+                    Color.dusk
+                    RadialGradient(colors: [.lamplight, Color(night: 0xFFB066, opacity: 0)], center: UnitPoint(x: 0.5, y: center / max(1, h)),
+                                   startRadius: 0, endRadius: max(1, scale * 0.62))
+                }.allowsHitTesting(false)
                 TimelineView(.animation(minimumInterval: 0.1, paused: staticScene)) { frame in
                     let t = frame.date.timeIntervalSinceReferenceDate
                     let blink = !staticScene && t.truncatingRemainder(dividingBy: 5.2) < 0.16
@@ -51,7 +56,7 @@ struct Room: View {
                         .offset(y: staticScene ? 0 : sin(t * 1.7) * 1.35)
                 }.position(x: w / 2, y: center)
                 Image(uiImage: Art.image("Desk")).resizable().frame(width: scale, height: scale * 2/3)
-                    .clipShape(DesktopShape()).shadow(color: Color.cocoa.opacity(0.18), radius: 5, y: 5)
+                    .clipShape(DesktopShape()).shadow(color: Color.shade.opacity(0.18), radius: 5, y: 5)
                     .position(x: w / 2, y: top + scale * (1/3 - 144/1536))
                 TimelineView(.animation(minimumInterval: 1/24, paused: staticScene || data.current?.started == nil)) { frame in
                     let t = frame.date.timeIntervalSinceReferenceDate
@@ -64,13 +69,14 @@ struct Room: View {
                     let size = scale * itemSize(item)
                     if let item {
                         Sticker(item.id, size)
-                            .shadow(color: Color.cocoa.opacity(0.21), radius: 2.5, y: 3)
+                            .shadow(color: Color.shade.opacity(0.21), radius: 2.5, y: 3)
                             .position(x: w/2 + scale * (slot == .left ? -0.343 : 0.346), y: top + scale * 0.14 - size * 0.47)
                     }
                 }
                 if !staticScene && data.petals {
                     FallingPetals().allowsHitTesting(false)
                 }
+                Color.evening.allowsHitTesting(false)
                 if let edit {
                     Button(action: edit) {
                         Color.clear.frame(width: person * 0.73, height: person * 0.75).contentShape(Circle())
@@ -98,7 +104,7 @@ struct Room: View {
     }
     @ViewBuilder func furniture(_ slot: Slot, size: CGFloat, x: CGFloat, base: CGFloat) -> some View {
         if let item = data.setup[slot] {
-            Sticker(item.id, size).shadow(color: Color.cocoa.opacity(0.18), radius: 4, y: 3)
+            Sticker(item.id, size).shadow(color: Color.shade.opacity(0.18), radius: 4, y: 3)
                 .position(x: x, y: base - size * 0.5)
         }
     }
