@@ -191,6 +191,19 @@ import XCTest
         tap("Automatic")
         XCTAssertTrue(app.buttons["Automatic"].isSelected)
     }
+    /// A timer that ends while the character is being edited must not throw the changes away.
+    func testFinishWhileEditing() {
+        open("finishLater")
+        tap("Edit my character")
+        tap("Hair")
+        tap("Buns")
+        // The room behind the sheet can’t be read, so wait past the end of the timer.
+        sleep(22)
+        XCTAssertFalse(app.staticTexts["+2 coins"].exists)
+        XCTAssertTrue(app.buttons["Buns"].isSelected)
+        tap("Save character")
+        XCTAssertTrue(app.staticTexts["+2 coins"].waitForExistence(timeout: 8))
+    }
     func testAutoFinish() {
         open("finish")
         XCTAssertTrue(app.staticTexts["+2 coins"].waitForExistence(timeout: 8))

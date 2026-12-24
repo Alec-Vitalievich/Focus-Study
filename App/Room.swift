@@ -35,10 +35,11 @@ struct Room: View {
             let inBedroom = data.place == .bedroom
             let person = scale * 0.565
             let center = top - person * 81 / 240
+            let writes = data.current?.started != nil && data.mode == .focus
             let staticScene = reduceMotion || preview || phase != .active
             ZStack {
                 Image(uiImage: Art.image(data.place.rawValue)).resizable()
-                    .scaledToFill().frame(width: w, height: h).clipped()
+                    .scaledToFill().frame(width: w, height: h).clipped().accessibilityHidden(true)
                 if inBedroom {
                     furniture(.floor, size: scale * 0.37, x: w / 2 - scale * 0.345, base: top + scale * 0.145)
                     furniture(.corner, size: scale * 0.36, x: w / 2 + scale * 0.35, base: top + scale * 0.145)
@@ -57,10 +58,10 @@ struct Room: View {
                 }.position(x: w / 2, y: center)
                 Image(uiImage: Art.image("Desk")).resizable().frame(width: scale, height: scale * 2/3)
                     .clipShape(DesktopShape()).shadow(color: Color.shade.opacity(0.18), radius: 5, y: 5)
-                    .position(x: w / 2, y: top + scale * (1/3 - 144/1536))
-                TimelineView(.animation(minimumInterval: 1/24, paused: staticScene || data.current?.started == nil)) { frame in
+                    .position(x: w / 2, y: top + scale * (1/3 - 144/1536)).accessibilityHidden(true)
+                TimelineView(.animation(minimumInterval: 1/24, paused: staticScene || !writes)) { frame in
                     let t = frame.date.timeIntervalSinceReferenceDate
-                    let writing = data.current?.started != nil && !staticScene ? sin(t * 10) + 0.4 * sin(t * 5) : 0
+                    let writing = writes && !staticScene ? sin(t * 10) + 0.4 * sin(t * 5) : 0
                     Avatar(look: data.look, layer: .hands, writing: writing, resting: data.mode == .rest)
                         .frame(width: person)
                 }.position(x: w / 2, y: center)

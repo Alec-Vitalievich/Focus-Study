@@ -434,6 +434,8 @@ func goalText(_ minutes: Int) -> String {
     minutes >= 60 && minutes % 60 == 0 ? "\(minutes / 60)h" : timeText(Double(minutes * 60))
 }
 
+func coinText(_ count: Int) -> String { count == 1 ? "1 coin" : "\(count) coins" }
+
 func clockText(_ seconds: Double) -> String {
     let value = max(0, Int(ceil(seconds)))
     return String(format: "%02d:%02d", value / 60, value % 60)
