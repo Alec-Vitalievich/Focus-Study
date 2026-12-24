@@ -11,13 +11,18 @@ func checkSaves() throws {
     precondition(p.mode == .rest && p.focusMinutes == 45 && p.breakMinutes == 10 && p.current?.earnedTime == 100)
     precondition(p.blocking && p.alerts && !p.petals && p.music && p.sharing)
     // Added after 1.0.0, so the old save doesn’t have it.
-    precondition(!p.alertsOffered)
+    precondition(!p.alertsOffered && p.goals.isEmpty && p.dailyGoal == 0 && p.usable)
+    precondition(p.goalDay(at: Date()) == nil && p.streak(at: Date()) == Streak())
     var offered = p
     offered.alertsOffered = true
     offered = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(offered))
     precondition(offered.alertsOffered)
+    let goalFile = file.deletingLastPathComponent().appendingPathComponent("1.3.0.json")
+    let recent = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: goalFile))
+    precondition(recent.goals == [Goal(from: Date(timeIntervalSinceReferenceDate: 800020800), minutes: 30),
+                                  Goal(from: Date(timeIntervalSinceReferenceDate: 800193600), minutes: 0)] && recent.usable)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 20)
+    precondition(Mirror(reflecting: p).children.count == 21)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -42,9 +47,17 @@ func checkBackup() throws {
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
     p.sharing = true
     p.blocking = true
+    p.setGoal(30, at: Date(timeIntervalSinceReferenceDate: 0))
+    p.setGoal(45, at: Date(timeIntervalSinceReferenceDate: 400000))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
     precondition(back.balance == p.balance && back.owned == p.owned && back.setup == p.setup && back.subjects == p.subjects)
     precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && !back.sharing && !back.blocking)
+    precondition(p.goals.count == 2 && back.goals == p.goals)
+    for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
+        var wrong = p
+        wrong.goals = goals
+        precondition(isRejected(Backup(profile: wrong)))
+    }
     precondition(isRejected(Backup(version: 2, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
     var broken = p
     broken.selected = UUID()
@@ -54,6 +67,146 @@ func checkBackup() throws {
     precondition(isRejected(Backup(profile: broken)))
     // The app's own save file isn't a backup.
     precondition((try? Backup.read(JSONEncoder().encode(p))) == nil)
+}
+
+func checkGoals() {
+    func calendar(_ zone: String) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: zone)!
+        return cal
+    }
+    let cal = calendar("Europe/London")
+    func at(_ day: Int, _ hour: Int = 9, _ minute: Int = 0, month: Int = 6, in c: Calendar? = nil) -> Date {
+        (c ?? cal).date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+    func entry(_ start: Date, _ minutes: Double) -> Entry {
+        Entry(id: UUID(), subject: UUID(), spans: [WorkSpan(start: start, duration: minutes * 60)], coins: 0)
+    }
+
+    // Off by default. Time before the first goal doesn’t count towards a streak.
+    var p = Profile()
+    precondition(p.goals.isEmpty && p.goalDay(at: at(1), calendar: cal) == nil && p.streak(at: at(1), calendar: cal) == Streak())
+    p.history = [entry(at(1), 60), entry(at(2), 60)]
+    p.setGoal(30, at: at(3, 20), calendar: cal)
+    precondition(p.goal(on: at(2), calendar: cal) == 0 && p.goal(on: at(3, 0), calendar: cal) == 30)
+    precondition(p.streak(at: at(3), calendar: cal) == Streak())
+    precondition(p.goalDay(at: at(3), calendar: cal)! == GoalDay(minutes: 30, seconds: 0, end: at(4, 0)))
+
+    // Exact amounts count, anything less doesn’t.
+    p.history.append(entry(at(3), 29.9))
+    precondition(!p.goalDay(at: at(3, 12), calendar: cal)!.met)
+    p.history.append(entry(at(3, 10), 0.1))
+    precondition(p.goalDay(at: at(3, 12), calendar: cal)!.met && p.goalDay(at: at(3, 12), calendar: cal)!.fraction == 1)
+    precondition(p.streak(at: at(3, 23, 59), calendar: cal) == Streak(current: 1, best: 1))
+
+    // Today doesn’t break the streak until it ends.
+    p.history += [entry(at(4), 45), entry(at(5), 30)]
+    precondition(p.streak(at: at(5, 12), calendar: cal) == Streak(current: 3, best: 3))
+    precondition(p.streak(at: at(6, 23, 59), calendar: cal) == Streak(current: 3, best: 3))
+    precondition(p.streak(at: at(7, 0), calendar: cal) == Streak(current: 0, best: 3))
+    p.history.append(entry(at(7), 30))
+    precondition(p.streak(at: at(7, 12), calendar: cal) == Streak(current: 1, best: 3))
+    // The order of the history doesn’t matter, and later entries wait for their day.
+    p.history.reverse()
+    precondition(p.streak(at: at(7, 12), calendar: cal) == Streak(current: 1, best: 3))
+    precondition(p.streak(at: at(4, 12), calendar: cal) == Streak(current: 2, best: 2))
+
+    // Changing the goal leaves earlier days alone.
+    p.setGoal(120, at: at(8), calendar: cal)
+    precondition(p.goals.count == 2 && p.goal(on: at(7), calendar: cal) == 30 && p.goal(on: at(8), calendar: cal) == 120)
+    precondition(p.streak(at: at(8), calendar: cal) == Streak(current: 1, best: 3))
+    // Changing it back the same day leaves nothing behind.
+    p.setGoal(60, at: at(8, 10), calendar: cal)
+    precondition(p.goals.count == 2)
+    p.setGoal(30, at: at(8, 11), calendar: cal)
+    precondition(p.goals.count == 1 && p.dailyGoal == 30)
+
+    // With today already met, a higher goal starts tomorrow and a lower one starts now.
+    p.history.append(entry(at(8), 40))
+    p.setGoal(60, at: at(8, 12), calendar: cal)
+    precondition(p.dailyGoal == 60 && p.goal(on: at(8), calendar: cal) == 30 && p.goal(on: at(9), calendar: cal) == 60)
+    precondition(p.goalDay(at: at(8, 12), calendar: cal)!.met && p.goalDay(at: at(9), calendar: cal)!.minutes == 60)
+    p.setGoal(15, at: at(8, 13), calendar: cal)
+    precondition(p.goals.count == 2 && p.goal(on: at(8), calendar: cal) == 15 && p.goal(on: at(9), calendar: cal) == 15)
+    p.setGoal(30, at: at(8, 14), calendar: cal)
+    precondition(p.dailyGoal == 30 && p.goal(on: at(8), calendar: cal) == 15)
+    // Turning it off hides it at once and keeps today. Days without a goal don’t continue a streak.
+    p.setGoal(0, at: at(8, 15), calendar: cal)
+    precondition(p.goalDay(at: at(8, 15), calendar: cal) == nil && p.streak(at: at(8, 15), calendar: cal).current == 2)
+    p.history += [entry(at(9), 300), entry(at(10), 300)]
+    p.setGoal(30, at: at(10, 20), calendar: cal)
+    precondition(p.streak(at: at(10, 21), calendar: cal) == Streak(current: 1, best: 3) && p.usable)
+    // Turning it off before today is met applies to today.
+    var early = Profile()
+    early.setGoal(30, at: at(1), calendar: cal)
+    early.setGoal(0, at: at(1, 10), calendar: cal)
+    precondition(early.goals.isEmpty)
+    early.setGoal(99999, at: at(1), calendar: cal)
+    precondition(early.dailyGoal == 1440 && early.usable)
+
+    // A session across midnight is split between its days.
+    p = Profile()
+    p.setGoal(30, at: at(1), calendar: cal)
+    p.history = [entry(at(1, 23, 30), 60)]
+    precondition(p.streak(at: at(2, 9), calendar: cal) == Streak(current: 2, best: 2))
+    p.history = [entry(at(1, 23, 31), 58)]
+    precondition(p.streak(at: at(2, 9), calendar: cal) == Streak())
+    precondition(p.goalDay(at: at(2, 9), calendar: cal)!.seconds == 29 * 60)
+
+    // Days with 23 or 25 hours, including places where the clocks change at midnight.
+    for (zone, month, day, hours) in [("Europe/London", 3, 29, 23), ("Europe/London", 10, 25, 25), ("America/New_York", 3, 8, 23),
+                                      ("America/Santiago", 9, 6, 23), ("Africa/Cairo", 4, 24, 23)] {
+        let c = calendar(zone)
+        func local(_ d: Int) -> Date { at(d, 12, month: month, in: c) }
+        precondition(c.wholeDay(local(day)).duration == Double(hours * 3600), zone)
+        p = Profile()
+        p.setGoal(30, at: local(day - 1), calendar: c)
+        // Runs for the 30 minutes each side of the start of the changed day and the day after.
+        p.history = [entry(c.startOfDay(for: local(day)) - 1800, 60), entry(c.startOfDay(for: local(day + 1)) - 1800, 60)]
+        precondition(p.streak(at: local(day + 1), calendar: c) == Streak(current: 3, best: 3), zone)
+        let report = Report(p.history, around: local(day), month: true, calendar: c)
+        precondition(report.days.count == c.range(of: .day, in: .month, for: local(day))!.count, zone)
+        precondition(report.days.map(\.time).reduce(0, +) == 7200 && report.days[day - 1].time == 3600, zone)
+        precondition(report.days.allSatisfy { $0.date == c.startOfDay(for: $0.date) }, zone)
+    }
+    // A goal stays on its date after travelling.
+    p = Profile()
+    p.setGoal(30, at: at(3, 1), calendar: cal)
+    for zone in ["America/Los_Angeles", "Asia/Tokyo"] {
+        let c = calendar(zone)
+        precondition(p.goal(on: at(2, 12, in: c), calendar: c) == 0 && p.goal(on: at(3, 12, in: c), calendar: c) == 30, zone)
+    }
+
+    // The receipt mentions the goal only for the session that meets it.
+    p = Profile()
+    func study(_ start: Date, _ minutes: Int) -> Receipt {
+        p.focusMinutes = minutes
+        p.begin(at: start)
+        return p.finish(at: start + Double(minutes * 60), calendar: cal)!
+    }
+    precondition(study(at(1), 60).goal == nil)
+    p.setGoal(30, at: at(2), calendar: cal)
+    let coins = p.balance
+    precondition(study(at(2, 9), 20).goal == nil && study(at(2, 10), 10).goal == 30 && study(at(2, 11), 60).goal == nil)
+    precondition(p.balance == coins + 180)
+    precondition(study(at(3, 23, 50), 40).goal == 30 && study(at(5, 23, 30), 35).goal == 30)
+    p.mode = .rest
+    p.begin(at: at(7), seconds: 3600)
+    precondition(p.finish(at: at(7, 12), calendar: cal)!.goal == nil && p.goalDay(at: at(7, 12), calendar: cal)!.seconds == 0)
+
+    // Years of study, and a damaged entry that never ends.
+    p = Profile()
+    p.setGoal(15, at: at(1), calendar: cal)
+    var day = at(1)
+    for _ in 0..<3000 {
+        p.history.append(entry(day, 15))
+        day = cal.date(byAdding: .day, value: 1, to: day)!
+    }
+    precondition(p.streak(at: day, calendar: cal) == Streak(current: 3000, best: 3000))
+    p.history = [entry(at(1, 0), 1e12)]
+    precondition(p.streak(at: at(10), calendar: cal) == Streak(current: 10, best: 10))
+    precondition(p.goalDay(at: at(10), calendar: cal)!.fraction == 1)
+    precondition(Goal.choices.map(goalText) == ["15m", "30m", "45m", "1h", "1h 30m", "2h", "3h", "4h"])
 }
 
 @main struct StudyTests {
@@ -110,6 +263,7 @@ func checkBackup() throws {
         precondition(p.minutes == 240 && p.breakMinutes == 5)
         try checkSaves()
         try checkBackup()
-        print("Passed study, break, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
+        checkGoals()
+        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
     }
 }

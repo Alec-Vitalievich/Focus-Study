@@ -18,6 +18,7 @@ enum Panel: String, Identifiable {
     @Published var data: Profile {
         didSet {
             persist()
+            if data.history.count != oldValue.history.count || data.goals != oldValue.goals { refreshGoal() }
             if data.music != oldValue.music { updateMusic() }
             if data.sharing && (data.current?.deadline != oldValue.current?.deadline || data.place != oldValue.place ||
                 data.name != oldValue.name || data.look != oldValue.look || data.history.count != oldValue.history.count) {
@@ -25,6 +26,8 @@ enum Panel: String, Identifiable {
             }
         }
     }
+    /// Today’s goal progress. Kept here so the home screen doesn’t add up the history each time it’s drawn.
+    @Published private(set) var goalDay: GoalDay?
     @Published var panel: Panel?
     @Published var receipt: Receipt?
     @Published var message: String?
@@ -61,6 +64,7 @@ enum Panel: String, Identifiable {
                     let span = WorkSpan(start: end.addingTimeInterval(-3600), duration: Double([1350,2700,1800,3000,2100,3300][i]))
                     data.history.append(Entry(id: UUID(), subject: data.subjects[i % 3].id, spans: [span], coins: 0))
                 }
+                data.setGoal(30, at: Calendar.current.date(byAdding: .day, value: -5, to: Date())!)
             }
             panel = Panel(rawValue: value)
             if value == "running" { data.begin(at: Date() - 125) }
@@ -81,6 +85,11 @@ enum Panel: String, Identifiable {
         music?.numberOfLoops = -1
         bell = player("Bell")
         updateMusic()
+        refreshGoal()
+    }
+    private func refreshGoal() {
+        let latest = data.goalDay(at: Date())
+        if latest != goalDay { goalDay = latest }
     }
     private func player(_ name: String) -> AVAudioPlayer? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Artwork") else { return nil }
@@ -108,6 +117,7 @@ enum Panel: String, Identifiable {
         guard canSave else { throw CocoaError(.fileWriteNoPermission) }
         let alerts = profile.alerts
         data = profile
+        refreshGoal()
         // Notification permission belongs to each device.
         Task { _ = await setAlerts(alerts) }
     }
@@ -124,6 +134,7 @@ enum Panel: String, Identifiable {
             message = "Screen Time access is off. You can still earn the regular study rate."
         }
         check()
+        refreshGoal()
         if data.current?.deadline == nil { Blocker.clear() }
         updateMusic()
         sync()
@@ -180,6 +191,7 @@ enum Panel: String, Identifiable {
     }
     func check() {
         if let run = data.current, run.remaining(.now) <= 0 { finish() }
+        if let goalDay, goalDay.end <= .now { refreshGoal() }
     }
     func finish() {
         guard let run = data.current else { return }

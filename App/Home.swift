@@ -78,7 +78,7 @@ struct Home: View {
             if metadata != nil { studio.panel = .friends }
         }
         .sheet(item: $studio.panel) { page in
-            destination(page).presentationDetents([page.height, .large])
+            destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(490) : page.height, .large])
                 .presentationBackground(Color.paper)
         }
         .alert("Petal Study", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
@@ -143,6 +143,12 @@ struct Home: View {
                     }
                     RoundButton(label: "Settings", symbol: "gearshape.fill") { studio.panel = .settings }
                 }
+                if let today = studio.goalDay {
+                    HStack {
+                        GoalPill(today: today) { studio.panel = .journal }
+                        Spacer()
+                    }
+                }
                 Spacer()
                 HStack {
                     Button { studio.panel = .town } label: {
@@ -160,6 +166,30 @@ struct Home: View {
             }
             .padding(.horizontal, inset).padding(.top, top + 7).padding(.bottom, bottom + 12)
         }
+    }
+}
+
+private struct GoalPill: View {
+    let today: GoalDay
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if today.met {
+                    Image(systemName: "checkmark.circle.fill").font(.round(15, .heavy)).foregroundStyle(Color.sea)
+                    Text("Goal met")
+                } else {
+                    Circle().stroke(Color.edge, lineWidth: 3)
+                        .overlay {
+                            Circle().trim(from: 0, to: today.fraction)
+                                .stroke(Color.rose, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }.frame(width: 13, height: 13)
+                    Text(today.text)
+                }
+            }.font(.round(13, .heavy)).lineLimit(1).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
+        }.accessibilityLabel(today.met ? "Daily goal met, \(timeText(today.seconds)) today. Open journal" : "Daily goal, \(today.text) today. Open journal")
+            .accessibilityIdentifier("goal")
     }
 }
 

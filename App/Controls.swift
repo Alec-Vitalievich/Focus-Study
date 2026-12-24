@@ -144,6 +144,10 @@ struct Reward: View {
                     Text(focus ? "+\(receipt.coins) coins" : "Welcome back").font(.round(30, .heavy))
                     Text(focus ? "\(timeText(run.earnedTime)) on \(studio.data.subject.name)" : "\(timeText(run.earnedTime)) of rest")
                         .multilineTextAlignment(.center).foregroundStyle(Color.malt)
+                    if let goal = receipt.goal {
+                        Label("You met your \(goalText(goal)) goal for the day!", systemImage: "checkmark.circle.fill")
+                            .multilineTextAlignment(.center).foregroundStyle(Color.sea)
+                    }
                     if run.protected { Label("App block bonus included", systemImage: "shield.fill").foregroundStyle(Color.sea) }
                 }.padding(.vertical, 12).frame(maxWidth: .infinity)
                 Action(title: focus ? "Set up a break" : "Set up focus", symbol: focus ? "cup.and.saucer.fill" : "book.fill", mint: focus) {
