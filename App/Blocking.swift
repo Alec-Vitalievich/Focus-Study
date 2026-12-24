@@ -3,6 +3,17 @@ import DeviceActivity
 import FamilyControls
 import ManagedSettings
 
+enum Edition {
+    /// The BariStore download can’t use Screen Time or iCloud, so it leaves out app block and friends.
+    static let community: Bool = {
+        #if COMMUNITY_IPA
+        true
+        #else
+        false
+        #endif
+    }()
+}
+
 enum Blocker {
     static var supported: Bool {
         #if targetEnvironment(simulator) || COMMUNITY_IPA

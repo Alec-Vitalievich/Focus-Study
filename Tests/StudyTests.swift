@@ -31,6 +31,31 @@ func checkSaves() throws {
     precondition((try? open(without: "balance")) == nil && (try? open(without: "history")) == nil)
 }
 
+func checkBackup() throws {
+    func isRejected(_ backup: Backup) -> Bool { (try? Backup.read(JSONEncoder().encode(backup))) == nil }
+    var p = Profile()
+    p.balance = 500
+    precondition(p.buy(.lamp))
+    p.put(.lamp, in: .left)
+    p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
+    _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
+    p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
+    p.sharing = true
+    p.blocking = true
+    let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
+    precondition(back.balance == p.balance && back.owned == p.owned && back.setup == p.setup && back.subjects == p.subjects)
+    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && !back.sharing && !back.blocking)
+    precondition(isRejected(Backup(version: 2, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
+    var broken = p
+    broken.selected = UUID()
+    precondition(isRejected(Backup(profile: broken)))
+    broken = p
+    broken.owned = []
+    precondition(isRejected(Backup(profile: broken)))
+    // The app's own save file isn't a backup.
+    precondition((try? Backup.read(JSONEncoder().encode(p))) == nil)
+}
+
 @main struct StudyTests {
     static func main() throws {
         var p = Profile()
@@ -84,6 +109,7 @@ func checkSaves() throws {
         p.minutes = 241
         precondition(p.minutes == 240 && p.breakMinutes == 5)
         try checkSaves()
-        print("Passed study, break, older save, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
+        try checkBackup()
+        print("Passed study, break, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
     }
 }

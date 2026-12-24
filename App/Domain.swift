@@ -237,6 +237,45 @@ extension KeyedDecodingContainer {
     }
 }
 
+/// A copy of everything in the app, for moving to another device.
+struct Backup: Codable {
+    static let kind = "PetalStudy.backup"
+    var format = Backup.kind
+    var version = 1
+    var profile: Profile
+
+    enum Problem: LocalizedError {
+        case notABackup, newer, damaged
+        var errorDescription: String? {
+            switch self {
+            case .notABackup: return "This isn’t a Petal Study backup."
+            case .newer: return "This backup was made by a newer version. Update Petal Study before restoring it."
+            case .damaged: return "This backup is damaged and can’t be restored."
+            }
+        }
+    }
+    static func read(_ bytes: Data) throws -> Profile {
+        struct Header: Decodable { var format: String; var version: Int }
+        guard let header = try? JSONDecoder().decode(Header.self, from: bytes), header.format == kind else { throw Problem.notABackup }
+        guard header.version == 1 else { throw Problem.newer }
+        guard var p = try? JSONDecoder().decode(Backup.self, from: bytes).profile, p.usable else { throw Problem.damaged }
+        // A running timer, app blocking and iCloud sharing belong to the old device.
+        p.current = nil
+        p.blocking = false
+        p.sharing = false
+        return p
+    }
+}
+
+extension Profile {
+    var usable: Bool {
+        subjects.contains { $0.id == selected } && Set(subjects.map(\.id)).count == subjects.count &&
+        Set(history.map(\.id)).count == history.count && history.allSatisfy { $0.coins >= 0 && $0.spans.allSatisfy { $0.duration >= 0 } } &&
+        balance >= 0 && savedSeconds >= 0 && (1...240).contains(focusMinutes) && (1...240).contains(breakMinutes) &&
+        setup.allSatisfy { $0.value.kind == $0.key.kind && owned.contains($0.value) }
+    }
+}
+
 struct Report {
     let period: DateInterval
     var days: [(date: Date, time: Double)] = []

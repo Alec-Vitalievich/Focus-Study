@@ -228,18 +228,20 @@ private struct TimerTray: View {
                         }
                         .padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
                     }.disabled(run != nil).accessibilityIdentifier("subject")
-                    Button { studio.panel = .blocking } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: data.blocking ? "shield.fill" : "shield.lefthalf.filled")
-                                .foregroundStyle(data.blocking ? Color.sea : Color.malt)
-                            Text("App block")
-                            Capsule().fill(data.blocking ? Color.sea : Color(hex: 0xDDCDC0)).frame(width: 31, height: 19)
-                                .overlay(alignment: data.blocking ? .trailing : .leading) {
-                                    Circle().fill(.white).padding(2.4)
-                                }
-                        }.padding(.horizontal, 13).frame(height: compact ? 39 : 43).tile(radius: 25)
-                    }.fixedSize().disabled(run != nil)
-                        .accessibilityIdentifier("block").accessibilityValue(data.blocking ? "On" : "Off")
+                    if !Edition.community {
+                        Button { studio.panel = .blocking } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: data.blocking ? "shield.fill" : "shield.lefthalf.filled")
+                                    .foregroundStyle(data.blocking ? Color.sea : Color.malt)
+                                Text("App block")
+                                Capsule().fill(data.blocking ? Color.sea : Color(hex: 0xDDCDC0)).frame(width: 31, height: 19)
+                                    .overlay(alignment: data.blocking ? .trailing : .leading) {
+                                        Circle().fill(.white).padding(2.4)
+                                    }
+                            }.padding(.horizontal, 13).frame(height: compact ? 39 : 43).tile(radius: 25)
+                        }.fixedSize().disabled(run != nil)
+                            .accessibilityIdentifier("block").accessibilityValue(data.blocking ? "On" : "Off")
+                    }
                 }.font(.round(15)).padding(.horizontal, 12)
             } else {
                 Text("A little time to recharge").font(.round(17)).foregroundStyle(Color.sea)
@@ -311,7 +313,8 @@ private struct TimerTray: View {
 private struct Dock: View {
     @EnvironmentObject var studio: Studio
     let small: Bool
-    let buttons: [(String, Panel?)] = [("Focus", nil), ("Town", .town), ("Shop", .shop), ("Friends", .friends), ("Journal", .journal)]
+    let buttons: [(String, Panel?)] = [("Focus", nil), ("Town", .town), ("Shop", .shop)] +
+        (Edition.community ? [] : [("Friends", .friends)]) + [("Journal", .journal)]
     var body: some View {
         HStack(spacing: 0) {
             ForEach(buttons.indices, id: \.self) { index in
