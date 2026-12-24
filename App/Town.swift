@@ -74,7 +74,7 @@ struct Wardrobe: View {
                                 Avatar(look: sample(item)).frame(width: 76).portrait()
                                 Text(item.details.name).font(.round(13)).minimumScaleFactor(0.75).lineLimit(1)
                             }.frame(maxWidth: .infinity).padding(.vertical, 9).tile(item == look.outfit)
-                        }
+                        }.accessibilityAddTraits(item == look.outfit ? .isSelected : [])
                     }
                 }
                 Hint("Find more outfits, including the sakura kimono, in the shop.")
@@ -125,7 +125,7 @@ struct Wardrobe: View {
                             }.clipped().portrait(inset: 4)
                             Text(values[i]).font(.round(13)).lineLimit(1).minimumScaleFactor(0.68)
                         }.padding(.vertical, 6).frame(maxWidth: .infinity).tile(look[keyPath: kp] == i, radius: 16)
-                    }
+                    }.accessibilityAddTraits(look[keyPath: kp] == i ? .isSelected : [])
                 }
             }
         }
@@ -155,14 +155,14 @@ struct Decorator: View {
                             else { Image(systemName: "plus.circle.dashed").foregroundStyle(Color.malt) }
                             Text(pick.rawValue).font(.round(15)).lineLimit(1).minimumScaleFactor(0.7)
                         }.frame(maxWidth: .infinity).frame(height: 50).tile(slot == pick, radius: 15)
-                    }
+                    }.accessibilityValue(draft[pick]?.details.name ?? "Empty").accessibilityAddTraits(slot == pick ? .isSelected : [])
                 }
             }
             Text("Choose for \(slot.rawValue.lowercased())").font(.round(18,.heavy))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
                 Button { draft[slot] = nil } label: {
                     Image(systemName: "minus.circle").frame(maxWidth: .infinity).frame(height: 81).tile(draft[slot] == nil)
-                }.accessibilityLabel("Clear slot")
+                }.accessibilityLabel("Clear slot").accessibilityAddTraits(draft[slot] == nil ? .isSelected : [])
                 ForEach(Item.allCases.filter { $0.kind == slot.kind && studio.data.owned.contains($0) }) { item in
                     Button {
                         var updated = preview
@@ -170,7 +170,7 @@ struct Decorator: View {
                         draft = updated.setup
                     } label: {
                         Sticker(item.id, 69).frame(maxWidth: .infinity).frame(height: 81).tile(draft[slot] == item)
-                    }.accessibilityLabel(item.details.name)
+                    }.accessibilityLabel(item.details.name).accessibilityAddTraits(draft[slot] == item ? .isSelected : [])
                 }
                 Button { shopping = true } label: {
                     VStack { Sticker("Shop", 34); Text("Shop").font(.round(14)) }
@@ -201,7 +201,7 @@ struct Shop: View {
             HStack {
                 CoinCount(amount: studio.data.balance, size: 19)
                 Spacer()
-                Text("2 coins/min  ·  3 with block").font(.round(14)).foregroundStyle(Color.malt)
+                Text(Edition.community ? "2 coins/min" : "2 coins/min  ·  3 with block").font(.round(14)).foregroundStyle(Color.malt)
             }
             PickerBar(labels: Item.Kind.allCases.map(\.rawValue), index: $tab)
             LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
@@ -229,7 +229,7 @@ struct Shop: View {
         .alert(item: $selected) { item in
             let price = item.details.price
             guard studio.data.balance >= price else {
-                return Alert(title: Text("Keep studying"), message: Text("Earn \(price - studio.data.balance) more coins for \(item.details.name)."), dismissButton: .default(Text("OK")))
+                return Alert(title: Text("Keep studying"), message: Text("Earn \(price - studio.data.balance) more \(price - studio.data.balance == 1 ? "coin" : "coins") for \(item.details.name)."), dismissButton: .default(Text("OK")))
             }
             return Alert(title: Text("Buy \(item.details.name)?"), message: Text("Spend \(price) coins and keep this item."), primaryButton: .default(Text("Buy")) {
                 if studio.data.buy(item) {

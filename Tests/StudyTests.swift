@@ -69,6 +69,11 @@ func checkBackup() throws {
     precondition((try? Backup.read(JSONEncoder().encode(p))) == nil)
 }
 
+func checkText() {
+    precondition(coinText(0) == "0 coins" && coinText(1) == "1 coin" && coinText(2) == "2 coins")
+    precondition(timeText(0) == "0m" && timeText(59) == "59s" && timeText(59.9) == "59s" && timeText(60) == "1m" && timeText(3599) == "59m")
+}
+
 func checkGoals() {
     func calendar(_ zone: String) -> Calendar {
         var cal = Calendar(identifier: .gregorian)
@@ -264,6 +269,7 @@ func checkGoals() {
         try checkSaves()
         try checkBackup()
         checkGoals()
+        checkText()
         print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
     }
 }

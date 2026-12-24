@@ -178,7 +178,9 @@ struct StudyCircle: Identifiable {
         return others
     }
     func remove(_ circle: StudyCircle, user: FriendCard) async {
-        guard !busy else { return }
+        // A refresh runs every few seconds, so wait for it. Otherwise leaving would silently do nothing.
+        while busy { try? await Task.sleep(for: .milliseconds(200)) }
+        guard circles.contains(where: { $0.id == circle.id }) else { return }
         busy = true
         defer { idle() }
         do {

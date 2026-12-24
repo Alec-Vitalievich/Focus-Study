@@ -86,7 +86,7 @@ struct Home: View {
         .onReceive(InvitationCenter.shared.$invitation) { metadata in
             if metadata != nil { studio.panel = .friends }
         }
-        .sheet(item: $studio.panel) { page in
+        .sheet(item: $studio.panel, onDismiss: { studio.sheetClosed() }) { page in
             destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(490) : page.height, .large])
                 .presentationBackground(Color.paper)
         }
@@ -143,7 +143,7 @@ struct Home: View {
                     Button { studio.panel = .shop } label: {
                         CoinCount(amount: studio.data.balance, size: 17)
                             .padding(.horizontal, 12).frame(height: 38).floating().frame(height: 44)
-                    }.accessibilityLabel("\(studio.data.balance) coins. Open shop")
+                    }.accessibilityLabel("\(coinText(studio.data.balance)). Open shop")
                     Spacer()
                     RoundButton(label: studio.data.music ? "Mute music" : "Play music", symbol: "music.note", active: studio.data.music) {
                         studio.data.music.toggle()
@@ -210,6 +210,7 @@ private struct TimerTray: View {
     var data: Profile { studio.data }
     var run: Run? { data.current }
     var focus: Bool { data.mode == .focus }
+    var setLabel: String { "Set \(data.mode.rawValue.lowercased()) time, \(data.minutes) \(data.minutes == 1 ? "minute" : "minutes")" }
     var body: some View {
         VStack(spacing: 0) {
             if let run {
@@ -249,7 +250,7 @@ private struct TimerTray: View {
                             .lineLimit(1).minimumScaleFactor(0.68)
                             .foregroundStyle(Color.cocoa)
                             .frame(maxWidth: big ? 264 : compact ? 197 : 228)
-                    }.accessibilityLabel(run == nil ? "Set \(data.mode.rawValue.lowercased()) time, \(data.minutes) minutes" : "\(clockText(seconds)) remaining")
+                    }.accessibilityLabel(run == nil ? setLabel : "\(clockText(seconds)) remaining")
                         .disabled(run != nil).accessibilityIdentifier("time")
                 }
                 stepper(1)

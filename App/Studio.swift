@@ -33,6 +33,7 @@ enum Panel: String, Identifiable {
     @Published var message: String?
     @Published var offeringAlerts = false
     let friends = CircleService()
+    private var rewardWaiting = false
     private var music: AVAudioPlayer?
     private var bell: AVAudioPlayer?
     private var storage = URL.applicationSupportDirectory.appending(path: "Study.json")
@@ -68,6 +69,7 @@ enum Panel: String, Identifiable {
             }
             panel = Panel(rawValue: value)
             if value == "running" { data.begin(at: Date() - 125) }
+            if value == "finishLater" { data.begin(at: Date() - 40, seconds: 60) }
             if value == "finish" { data.begin(at: Date() - 57, seconds: 60) }
             if value == "furnished" {
                 data.owned.formUnion([.bookcase, .seat, .lamp, .sakura])
@@ -117,6 +119,7 @@ enum Panel: String, Identifiable {
         guard canSave else { throw CocoaError(.fileWriteNoPermission) }
         let alerts = profile.alerts
         data = profile
+        rewardWaiting = false
         refreshGoal()
         // Notification permission belongs to each device.
         Task { _ = await setAlerts(alerts) }
@@ -138,6 +141,23 @@ enum Panel: String, Identifiable {
         if data.current?.deadline == nil { Blocker.clear() }
         updateMusic()
         sync()
+        // After moving to a new phone, iOS may need to be asked again.
+        if data.alerts {
+            Task {
+                if await alertStatus() == .notDetermined && data.alerts {
+                    data.alerts = false
+                    data.alertsOffered = false
+                }
+            }
+        }
+    }
+    private func alertStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+    /// True when timer notifications are on here but have been turned off in the Settings app.
+    func alertsBlocked() async -> Bool {
+        guard data.alerts else { return false }
+        return await alertStatus() == .denied
     }
 
     func start(together: FriendCard? = nil) {
@@ -202,7 +222,18 @@ enum Panel: String, Identifiable {
         scheduleAlert()
         if completed { bell?.play() }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        panel = .reward
+        // Changing the panel would throw away an unsaved character or room, or close a backup in progress.
+        if let panel, [.avatar, .decor, .settings].contains(panel) { rewardWaiting = true }
+        else {
+            rewardWaiting = false
+            panel = .reward
+        }
+    }
+    /// Shows a reward that was held back while something was being edited.
+    func sheetClosed() {
+        guard rewardWaiting, panel == nil else { return }
+        rewardWaiting = false
+        if data.current == nil { panel = .reward }
     }
     /// Returns false when notifications were requested but iOS doesn’t allow them.
     func setAlerts(_ enabled: Bool) async -> Bool {
@@ -216,6 +247,7 @@ enum Panel: String, Identifiable {
         let center = UNUserNotificationCenter.current()
         let id = "PetalStudy.session"
         center.removePendingNotificationRequests(withIdentifiers: [id])
+        center.removeDeliveredNotifications(withIdentifiers: [id])
         guard data.alerts, let run = data.current, let end = run.deadline, end > Date() else { return }
         let content = UNMutableNotificationContent()
         content.title = run.mode == .focus ? "Focus session complete" : "Break finished"

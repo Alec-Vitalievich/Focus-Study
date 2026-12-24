@@ -12,7 +12,7 @@ struct DurationPage: View {
                 ForEach(focus ? [15,25,45,60] : [5,10,15,20], id: \.self) { n in
                     Button { minutes = n } label: {
                         Text("\(n)m").frame(maxWidth: .infinity).frame(height: 45).tile(minutes == n)
-                    }
+                    }.accessibilityAddTraits(minutes == n ? .isSelected : [])
                 }
             }
             Picker("Minutes", selection: $minutes) {
@@ -96,7 +96,7 @@ struct Subjects: View {
                                 Spacer()
                                 if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.rose) }
                             }.padding(.vertical, 18)
-                        }
+                        }.accessibilityAddTraits(on ? .isSelected : [])
                         Button { draft = item; editing = true } label: {
                             Image(systemName: "pencil").foregroundStyle(Color.malt).frame(width: 44,height: 44)
                         }.accessibilityLabel("Edit \(item.name)")
@@ -141,7 +141,7 @@ struct Reward: View {
             Page(title: focus ? (full ? "Great work!" : "Study saved") : "Break finished", icon: "petal") {
                 VStack(spacing: 10) {
                     Sticker(focus ? "coin" : "cup", 81)
-                    Text(focus ? "+\(receipt.coins) coins" : "Welcome back").font(.round(30, .heavy))
+                    Text(focus ? "+\(coinText(receipt.coins))" : "Welcome back").font(.round(30, .heavy))
                     Text(focus ? "\(timeText(run.earnedTime)) on \(studio.data.subject.name)" : "\(timeText(run.earnedTime)) of rest")
                         .multilineTextAlignment(.center).foregroundStyle(Color.malt)
                     if let goal = receipt.goal {
@@ -227,6 +227,7 @@ struct Preferences: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding().tile()
             Hint(studio.data.current == nil ? "Use a backup to move your room, coins, tasks and journal to another device." : "Finish your session before restoring a backup.")
         }
+        .task { if await studio.alertsBlocked() { error = true } }
         .fileExporter(isPresented: $exporting, document: BackupFile(studio.data), contentType: .json, defaultFilename: "Petal Study backup") { result in
             if case .failure(let problem) = result { notice = problem.localizedDescription }
         }
@@ -244,7 +245,7 @@ struct Preferences: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { profile in
-            Text("The backup has \(profile.balance) coins and \(profile.history.count) study sessions. It replaces your current room, coins, tasks and journal.")
+            Text("The backup has \(coinText(profile.balance)) and \(profile.history.count) study \(profile.history.count == 1 ? "session" : "sessions"). It replaces your current room, coins, tasks and journal.")
         }
         .alert("Backup", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK") { notice = nil }
