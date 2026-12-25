@@ -204,7 +204,7 @@ struct Action: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                if let symbol { Image(systemName: symbol).font(.round(18, .heavy)) }
+                if let symbol { Image(systemName: symbol).font(.round(18, .heavy)).accessibilityHidden(true) }
                 Text(title).font(.round(20, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(.white).shadow(color: .black.opacity(0.09), radius: 1, y: 1)
@@ -250,15 +250,18 @@ struct RoundButton: View {
 struct Page<Content: View>: View {
     var title: String
     var icon: String
+    /// Closing the page would lose changes, so it asks first.
+    var unsaved = false
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) var dismiss
+    @State private var leaving = false
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Sticker(icon, 35)
                 Text(title).font(.round(25, .heavy)).minimumScaleFactor(0.75).lineLimit(1)
                 Spacer()
-                Button { dismiss() } label: {
+                Button { if unsaved { leaving = true } else { dismiss() } } label: {
                     Image(systemName: "xmark").font(.round(16, .heavy)).frame(width: 40, height: 40)
                         .background(Color.edge.opacity(0.65), in: Circle())
                 }.accessibilityLabel("Close")
@@ -271,6 +274,11 @@ struct Page<Content: View>: View {
         }.foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose)
             .font(.round(16, .semibold)).buttonStyle(Bounce()).presentationCornerRadius(32)
             .presentationDragIndicator(.visible)
+            .interactiveDismissDisabled(unsaved)
+            .alert("Discard your changes?", isPresented: $leaving) {
+                Button("Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
     }
 }
 
