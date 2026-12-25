@@ -6,11 +6,12 @@
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleVersion</key><string>8</string>
-<key>CFBundleShortVersionString</key><string>1.5.1</string>
+<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleShortVersionString</key><string>1.6.0</string>
 <key>CFBundleDisplayName</key><string>Petal Study</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CKSharingSupported</key><true/>
+<key>NSSupportsLiveActivities</key><true/>
 <key>PetalTeam</key><string>$(DEVELOPMENT_TEAM)</string>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/><key>UISceneConfigurations</key><dict/></dict>
 <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>

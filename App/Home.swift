@@ -18,6 +18,7 @@ import Combine
         WindowGroup {
             Dressed(appearance: appearance) { Home() }
                 .environmentObject(studio).environmentObject(studio.friends)
+                .modifier(AutoBackups(worthKeeping: studio.worthBackingUp))
         }
     }
 }
@@ -88,7 +89,7 @@ struct Home: View {
             if metadata != nil { studio.panel = .friends }
         }
         .sheet(item: $studio.panel, onDismiss: { studio.sheetClosed() }) { page in
-            destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(490) : page.height, .large])
+            destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(525) : page.height, .large])
                 .presentationBackground(Color.paper)
         }
         .alert("Petal Study", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {

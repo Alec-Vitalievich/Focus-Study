@@ -2,6 +2,8 @@
 
 The illustrations and icon were generated with the built-in imagegen tool. The bedroom was used as a style reference for the other locations, furniture, desktop decorations and desk. The app crops individual sprites from the supplied sheets at runtime. The character is drawn in Swift with Core Graphics. The two audio tracks are original synthesized music.
 
+`Artwork/Seasons.png` holds the seasonal and gift items. `Tools/draw_items.py` draws it with Python and Cairo.
+
 The final prompts are preserved below.
 
 ## Artwork/Bedroom.png

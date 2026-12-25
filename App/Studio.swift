@@ -20,6 +20,7 @@ enum Panel: String, Identifiable {
             persist()
             if data.history.count != oldValue.history.count || data.goals != oldValue.goals { refreshGoal() }
             if data.music != oldValue.music { updateMusic() }
+            if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline { showTimer() }
             if data.sharing && (data.current?.deadline != oldValue.current?.deadline || data.place != oldValue.place ||
                 data.name != oldValue.name || data.look != oldValue.look || data.history.count != oldValue.history.count) {
                 sync()
@@ -88,6 +89,22 @@ enum Panel: String, Identifiable {
         bell = player("Bell")
         updateMusic()
         refreshGoal()
+        AutoBackup.shared.use(.init(title: "Petal Study backup") { [weak self] in
+            guard let self, self.canSave else { throw CocoaError(.fileReadCorruptFile) }
+            let backup = Backup(profile: self.data)
+            return {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                return try encoder.encode(backup)
+            }
+        })
+    }
+    /// There is something to lose, and it could be read.
+    var worthBackingUp: Bool { canSave && !data.history.isEmpty }
+    /// Keeps the Lock Screen in step with the timer.
+    func showTimer() {
+        let run = data.current
+        LockTimer.shared.show(run, subject: data.subjects.first { $0.id == run?.subject }?.name ?? "")
     }
     private func refreshGoal() {
         let latest = data.goalDay(at: Date())
@@ -140,6 +157,7 @@ enum Panel: String, Identifiable {
         refreshGoal()
         if data.current?.deadline == nil { Blocker.clear() }
         updateMusic()
+        showTimer()
         sync()
         // After moving to a new phone, iOS may need to be asked again.
         if data.alerts {

@@ -14,11 +14,11 @@ Open the [installation page](https://alec-vitalievich.github.io/Focus-Study/#ins
 
 The IPA is unsigned and needs a compatible signing tool. To build the unsigned package yourself, run `./BUILD-IPA.command` on a Mac with Xcode. The file appears in `IPA-Output/`.
 
-The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities, so the download leaves those buttons out.
+The downloadable build supports local study sessions and the Lock Screen timer. The timer comes from an app extension, so it needs the app installed directly. Inside LiveContainer the rest of the app works without it. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities, so the download leaves those buttons out.
 
 <br clear="right">
 
-Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable study room, character, shop, journal and private study circles. The minimum deployment target is iOS or iPadOS 17. The Xcode project includes the main app, a Device Activity Monitor extension and a UI test target. There are no third-party dependencies.
+Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable study room, character, shop, journal and private study circles. The minimum deployment target is iOS or iPadOS 17. The Xcode project includes the main app, a Device Activity Monitor extension, a Lock Screen timer extension and a UI test target. There are no third-party dependencies.
 
 ## Run on a simulator
 
@@ -31,19 +31,22 @@ Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable s
 7. **Set a daily goal** in the **Journal** if you'd like one, from 15 minutes to 4 hours. It is off until you choose it. Today's progress then appears on the home screen, and the Journal shows your current and best streaks and ticks the days that met the goal.
 8. **Appearance** under the gear switches between light and dark. Automatic follows the device. In dark mode the rooms are dimmed to an evening light. The choice stays on each device and isn't part of a backup.
 9. **Colour**, **Font** and **Text size** are also under the gear. Choose one of seven colours or your own. The app works out the other shades and keeps their contrast. Breaks stay green unless green is your colour, and the painted rooms keep their own colours. These choices also stay on each device.
+10. **Seasonal sets** in the **Shop** have two items for your room, an outfit and something to wear on your head for each season. A set is 25% off in its own season, which follows your region. Own a whole set to choose what floats by in your room. Meeting your daily goal several days in a row earns gifts, which you open in the **Journal**.
+11. **Timer on the Lock Screen** under the gear shows a running session on the Lock Screen and in the Dynamic Island.
 
-The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. The daily goal counts finished focus time only and doesn't earn coins. Each day keeps the goal it had, so changing the goal doesn't affect earlier days. A new goal counts from today, but if today's goal is already met, raising it or turning it off starts tomorrow. Today never breaks a streak before it ends. **Save a backup** under the gear writes your room, coins, tasks, daily goal and journal to a file. **Restore a backup** opens it on another device and replaces what is there. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
+The initial balance is 120 coins. Each 30 seconds of study earns a coin. With Screen Time blocking active, each 20 seconds earns a coin. The live count is credited when the session is saved. Fractional credit rolls into the next session. Paused time and breaks do not count. The daily goal counts finished focus time only and doesn't earn coins. Each day keeps the goal it had, so changing the goal doesn't affect earlier days. A new goal counts from today, but if today's goal is already met, raising it or turning it off starts tomorrow. Today never breaks a streak before it ends. **Turn on automatic backups** under the gear keeps the last seven days of copies in a folder you choose, such as one in iCloud Drive. **Save a backup** writes your room, coins, tasks, daily goal and journal to a file. **Restore a backup** opens it on another device and replaces what is there. The app stores tasks, inventory, room, timer state and focus intervals locally in Application Support. It uses the device calendar for reports, including sessions that cross midnight. Reopening an expired timer saves it once at its scheduled end.
 
 ## Configure your Apple developer account
 
-The default bundle identifier in [Petal.xcconfig](Petal.xcconfig) is a development placeholder. No signing credentials are supplied. For a device build, set `PETAL_ID` to a unique reverse-domain identifier and `DEVELOPMENT_TEAM` to your Apple Developer team ID. Select automatic signing for both the app and **PetalMonitor**. Confirm the identifiers in Signing & Capabilities. An identifier change creates a separate installation and local data store.
+The default bundle identifier in [Petal.xcconfig](Petal.xcconfig) is a development placeholder. No signing credentials are supplied. For a device build, set `PETAL_ID` to a unique reverse-domain identifier and `DEVELOPMENT_TEAM` to your Apple Developer team ID. Select automatic signing for the app, **PetalMonitor** and **PetalTimer**. Confirm the identifiers in Signing & Capabilities. An identifier change creates a separate installation and local data store.
 
 | Target | Bundle identifier | Capabilities |
 | --- | --- | --- |
 | PetalStudy | `$(PETAL_ID)` | Family Controls, App Groups, iCloud with CloudKit, Push Notifications |
 | PetalMonitor | `$(PETAL_ID).Monitor` | Family Controls, App Groups |
+| PetalTimer | `$(PETAL_ID).Timer` | None |
 
-Both targets use the app group `group.$(PETAL_ID)`. The app uses `iCloud.$(PETAL_ID)` as its default CloudKit container. Create these in Xcode under the selected team and ensure the same values are in the generated provisioning profiles. Variables in this table refer to the expanded setting, for example `group.studio.petalstudy.PetalStudy` with the original identifier.
+PetalStudy and PetalMonitor use the app group `group.$(PETAL_ID)`. The app uses `iCloud.$(PETAL_ID)` as its default CloudKit container. Create these in Xcode under the selected team and ensure the same values are in the generated provisioning profiles. Variables in this table refer to the expanded setting, for example `group.studio.petalstudy.PetalStudy` with the original identifier.
 
 ### Screen Time on a physical device
 
@@ -71,7 +74,7 @@ The UI tests run from **Product → Test** in Xcode using isolated preview state
 The standalone logic checks run from this directory on a Mac with Swift installed.
 
 ```sh
-swiftc App/AppLook.swift App/Domain.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
+swiftc App/AppLook.swift App/Domain.swift App/BackupLog.swift Tests/BackupTests.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
 /tmp/petal-study-tests
 ```
 
@@ -79,6 +82,6 @@ swiftc App/AppLook.swift App/Domain.swift Tests/StudyTests.swift -o /tmp/petal-s
 
 ## Automatic releases
 
-Push a higher three-part `CFBundleShortVersionString` and a higher integer `CFBundleVersion` in `App/Info.plist` to `main`. For example, after 1.0.0 (1), use 1.0.1 (2). Update the same two keys in `Monitor/Info.plist` in that commit. The commit subject becomes the release note.
+Push a higher three-part `CFBundleShortVersionString` and a higher integer `CFBundleVersion` in `App/Info.plist` to `main`. For example, after 1.0.0 (1), use 1.0.1 (2). Update the same two keys in `Monitor/Info.plist` and `Timer/Info.plist` in that commit. The commit subject becomes the release note.
 
 [Publish to BariStore](https://github.com/Alec-Vitalievich/Focus-Study/actions/workflows/baristore.yml) runs the logic tests, builds an unsigned device IPA and checks its contents. For a new version it creates the GitHub release, downloads and verifies the published file, then prepends the version to the existing BariStore feed. Subscribers keep the same source URL. An unchanged version only runs checks. You can also run the workflow manually on main.

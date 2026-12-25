@@ -75,7 +75,7 @@ struct Room: View {
                     }
                 }
                 if !staticScene && data.petals {
-                    FallingPetals().allowsHitTesting(false)
+                    Floating(drift: data.drifts.contains(data.drift) ? data.drift : .petals).allowsHitTesting(false)
                 }
                 Color.evening.allowsHitTesting(false)
                 if let edit {
@@ -99,7 +99,8 @@ struct Room: View {
         case .mug: return 0.162
         case .books: return 0.202
         case .lamp, .sakura, .flowers: return 0.26
-        case .shelf, .kitten: return 0.245
+        case .shelf, .kitten, .moon, .tulips, .globe: return 0.245
+        case .pumpkins, .melon: return 0.235
         default: return 0.219
         }
     }
@@ -107,6 +108,90 @@ struct Room: View {
         if let item = data.setup[slot] {
             Sticker(item.id, size).shadow(color: Color.shade.opacity(0.18), radius: 4, y: 3)
                 .position(x: x, y: base - size * 0.5)
+        }
+    }
+}
+
+private struct Floating: View {
+    let drift: Drift
+    var body: some View {
+        switch drift {
+        case .petals: FallingPetals()
+        case .snow: scene(draw: snow)
+        case .leaves: scene(draw: leaves)
+        case .butterflies: scene(draw: butterflies)
+        case .fireflies: scene(draw: fireflies)
+        }
+    }
+    private func scene(draw: @escaping (GraphicsContext, CGSize, Double) -> Void) -> some View {
+        TimelineView(.animation(minimumInterval: 1/24)) { frame in
+            Canvas { ctx, size in
+                draw(ctx, size, frame.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10080))
+            }.accessibilityHidden(true)
+        }
+    }
+    private func part(_ v: Double) -> Double { v - v.rounded(.down) }
+
+    private func snow(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+        for i in 1...34 {
+            let v = Double(i), u = part(t / (9 + Double(i % 7)) + 0.61 * v)
+            let r = 1.6 + 0.8 * Double(i % 4)
+            let x = size.width * (part(0.37 * v) + sin(5 * u + v) * 0.05)
+            ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: u * size.height * 1.08 - 8 - r, width: 2 * r, height: 2 * r)),
+                     with: .color(.white.opacity(i % 3 == 0 ? 0.65 : 0.92)))
+        }
+    }
+    private func leaves(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+        let colors: [UInt32] = [0xE98A45, 0xD8623F, 0xF2B750, 0xC4553F]
+        for i in 1...12 {
+            let v = Double(i), u = part(t / (9 + Double(i % 5)) + 0.61 * v)
+            var copy = ctx
+            copy.translateBy(x: size.width * (part(0.37 * v) + sin(7 * u + v) * 0.1), y: u * size.height * 1.12 - 12)
+            copy.rotate(by: .radians(sin(8 * u + v) * 1.6 + v))
+            let s = 0.85 + 0.13 * Double(i % 4)
+            copy.scaleBy(x: s, y: s * (0.65 + 0.35 * cos(u * 11)))
+            var leaf = Path()
+            leaf.move(to: CGPoint(x: -10, y: 0))
+            leaf.addQuadCurve(to: CGPoint(x: 10, y: 0), control: CGPoint(x: -1, y: -11))
+            leaf.addQuadCurve(to: CGPoint(x: -10, y: 0), control: CGPoint(x: -1, y: 11))
+            copy.fill(leaf, with: .color(Color(hex: colors[i % 4]).opacity(0.95)))
+            var vein = Path()
+            vein.move(to: CGPoint(x: -13, y: 0))
+            vein.addLine(to: CGPoint(x: 6, y: 0))
+            copy.stroke(vein, with: .color(Color(hex: 0x8C4A2C).opacity(0.7)), lineWidth: 1)
+        }
+    }
+    private func butterflies(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+        let colors: [UInt32] = [0xFFB4CD, 0xFFD98C, 0xB6DCF4, 0xD9C2F0, 0xFFC7A8]
+        for i in 1...5 {
+            let v = Double(i)
+            var copy = ctx
+            copy.translateBy(x: size.width * (0.5 + 0.44 * sin(t * (0.09 + 0.012 * v) + 2.1 * v)),
+                             y: size.height * (0.36 + 0.24 * sin(t * 0.17 + 1.7 * v) + 0.02 * sin(t * 2.3 + v)))
+            copy.rotate(by: .radians(0.35 * sin(t * 0.6 + v)))
+            let flap = 0.35 + 0.65 * abs(sin(t * 5 + v))
+            for side in [-1.0, 1.0] {
+                var wing = copy
+                wing.scaleBy(x: side * flap, y: 1)
+                let upper = Path(ellipseIn: CGRect(x: 0.5, y: -9, width: 11, height: 10))
+                let lower = Path(ellipseIn: CGRect(x: 0.5, y: -0.5, width: 8, height: 8))
+                for shape in [lower, upper] {
+                    wing.fill(shape, with: .color(Color(hex: colors[i - 1])))
+                    wing.stroke(shape, with: .color(.white.opacity(0.85)), lineWidth: 1)
+                }
+            }
+            copy.fill(Path(roundedRect: CGRect(x: -1, y: -6, width: 2, height: 12), cornerRadius: 1), with: .color(Color(hex: 0x763E31)))
+        }
+    }
+    private func fireflies(_ ctx: GraphicsContext, _ size: CGSize, _ t: Double) {
+        for i in 1...16 {
+            let v = Double(i)
+            let x = size.width * (part(0.37 * v) + 0.05 * sin(t * 0.31 + v)), y = size.height * (0.12 + 0.72 * part(0.61 * v) + 0.04 * sin(t * 0.43 + 2 * v))
+            let light = pow(0.5 + 0.5 * sin(t * (0.9 + 0.07 * Double(i % 5)) + 1.9 * v), 2)
+            for (r, strength) in [(9.0, 0.28), (5, 0.4), (2.2, 1)] {
+                ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)),
+                         with: .color(Color(hex: r < 3 ? 0xFFFBE0 : 0xFFE27A).opacity(strength * (0.12 + 0.88 * light))))
+            }
         }
     }
 }
