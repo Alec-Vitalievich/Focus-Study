@@ -196,7 +196,6 @@ import XCTest
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
         shot("Rose home")
         tap("Settings")
-        app.swipeUp(velocity: .slow)
         for choice in ["theme-Lavender", "Book", "Largest"] {
             let button = app.buttons[choice].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing \(choice)")

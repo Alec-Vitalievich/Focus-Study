@@ -96,6 +96,13 @@ func checkLook() throws {
     // Green stays green, unless green is the chosen colour.
     let sage = looks[AppLook.Theme.allCases.firstIndex(of: .sage)!]
     precondition(looks[1].tint(0x418573) == 0x418573 && sage.tint(0x418573) != 0x418573)
+    // Every green stays with the others.
+    var blue = AppLook()
+    blue.theme = .custom
+    blue.custom = 0x52D6FC
+    for green in [0x418573, 0x4A9580, 0x80C9AF, 0xDEF1E7, 0x26443A, 0xBFE5D1] {
+        precondition(blue.tint(green) == green && sage.tint(green) != green)
+    }
     let unknown = try JSONDecoder().decode(AppLook.self, from: Data(#"{"theme":"Neon","text":"Book","custom":-4}"#.utf8))
     precondition(unknown.theme == .original && unknown.text == .book && unknown.custom == nil && unknown.size == .standard)
 }
