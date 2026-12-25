@@ -69,6 +69,44 @@ func checkBackup() throws {
     precondition((try? Backup.read(JSONEncoder().encode(p))) == nil)
 }
 
+/// Every colour keeps its brightness, so the contrast that was checked for the rose look stays the same.
+func checkLook() throws {
+    let shades = [(0x54372F, 0xFFFAF0), (0x89685B, 0xFFFDF8), (0xCF5569, 0xFFE1E1), (0xFFFFFF, 0xCF5569), (0xF6E6D9, 0x211613), (0xCDB2A3, 0x30221D), (0xFF9DAA, 0x4C2C2E)]
+    var looks = AppLook.Theme.allCases.map { theme in
+        var look = AppLook()
+        look.theme = theme
+        return look
+    }
+    for custom in [0xFFFF00, 0x00FF00, 0x0000FF, 0xFF0000, 0x000000, 0xFFFFFF, 0x808080] {
+        var look = AppLook()
+        look.theme = .custom
+        look.custom = custom
+        looks.append(look)
+    }
+    for look in looks {
+        for (words, page) in shades {
+            let before = Shade(words).contrast(Shade(page)), after = Shade(look.tint(words)).contrast(Shade(look.tint(page)))
+            precondition(abs(after - before) / before < 0.05, "\(look.theme) \(String(words, radix: 16)) on \(String(page, radix: 16)): \(before) became \(after)")
+        }
+        let copy = try JSONDecoder().decode(AppLook.self, from: JSONEncoder().encode(look))
+        precondition(copy == look)
+    }
+    precondition(AppLook().tint(0xC52E61) == 0xC52E61 && looks[1].tint(0xC52E61) != 0xC52E61)
+    precondition(looks[1].tint(0xFFFFFF) == 0xFFFFFF && looks[1].tint(0) == 0)
+    // Green stays green, unless green is the chosen colour.
+    let sage = looks[AppLook.Theme.allCases.firstIndex(of: .sage)!]
+    precondition(looks[1].tint(0x418573) == 0x418573 && sage.tint(0x418573) != 0x418573)
+    // Every green stays with the others.
+    var blue = AppLook()
+    blue.theme = .custom
+    blue.custom = 0x52D6FC
+    for green in [0x418573, 0x4A9580, 0x80C9AF, 0xDEF1E7, 0x26443A, 0xBFE5D1] {
+        precondition(blue.tint(green) == green && sage.tint(green) != green)
+    }
+    let unknown = try JSONDecoder().decode(AppLook.self, from: Data(#"{"theme":"Neon","text":"Book","custom":-4}"#.utf8))
+    precondition(unknown.theme == .original && unknown.text == .book && unknown.custom == nil && unknown.size == .standard)
+}
+
 func checkText() {
     precondition(coinText(0) == "0 coins" && coinText(1) == "1 coin" && coinText(2) == "2 coins")
     precondition(timeText(0) == "0m" && timeText(59) == "59s" && timeText(59.9) == "59s" && timeText(60) == "1m" && timeText(3599) == "59m")
@@ -267,9 +305,10 @@ func checkGoals() {
         p.minutes = 241
         precondition(p.minutes == 240 && p.breakMinutes == 5)
         try checkSaves()
+        try checkLook()
         try checkBackup()
         checkGoals()
         checkText()
-        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week and month checks.")
+        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week, month and colour checks.")
     }
 }

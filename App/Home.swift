@@ -7,16 +7,17 @@ import Combine
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     #if DEBUG
     init() {
-        // Previews and UI tests always start on Automatic.
+        // Previews and UI tests always start with the original look.
         if let value = ProcessInfo.processInfo.environment["PETAL_PREVIEW"], !value.isEmpty {
             UserDefaults.standard.removeObject(forKey: Appearance.setting)
+            LookStore.shared.look = AppLook()
         }
     }
     #endif
     var body: some Scene {
         WindowGroup {
-            Home().environmentObject(studio).environmentObject(studio.friends)
-                .background(WindowAppearance(appearance: appearance))
+            Dressed(appearance: appearance) { Home() }
+                .environmentObject(studio).environmentObject(studio.friends)
         }
     }
 }

@@ -4,31 +4,27 @@ extension Color {
     init(hex value: UInt32) {
         self.init(red: Double(value >> 16 & 255) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255)
     }
-    init(light: UInt32, dark: UInt32) {
-        let day = UIColor(Color(hex: light)), night = UIColor(Color(hex: dark))
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
-    }
     /// Only shows in dark mode.
     init(night value: UInt32, opacity: Double = 1) {
         let night = UIColor(Color(hex: value).opacity(opacity))
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : .clear })
     }
     // Text and icons. Rose and sea get lighter at night, so white sits on roseFill and seaFill instead.
-    static let cocoa = Color(light: 0x54372F, dark: 0xF6E6D9)
-    static let malt = Color(light: 0x89685B, dark: 0xCDB2A3)
-    static let rose = Color(light: 0xCF5569, dark: 0xFF9DAA)
-    static let sea = Color(light: 0x418573, dark: 0x8CCFB7)
-    static let coral = Color(light: 0xF88191, dark: 0xE27786)
-    static let roseFill = Color(light: 0xCF5569, dark: 0xB24A5D)
-    static let seaFill = Color(light: 0x418573, dark: 0x4A9580)
+    static var cocoa: Color { Color(light: 0x54372F, dark: 0xF6E6D9) }
+    static var malt: Color { Color(light: 0x89685B, dark: 0xCDB2A3) }
+    static var rose: Color { Color(light: 0xCF5569, dark: 0xFF9DAA) }
+    static var sea: Color { Color(light: 0x418573, dark: 0x8CCFB7) }
+    static var coral: Color { Color(light: 0xF88191, dark: 0xE27786) }
+    static var roseFill: Color { Color(light: 0xCF5569, dark: 0xB24A5D) }
+    static var seaFill: Color { Color(light: 0x418573, dark: 0x4A9580) }
     // Surfaces, from the back to the front.
-    static let paper = Color(light: 0xFFFAF0, dark: 0x211613)
-    static let milk = Color(light: 0xFFFDF8, dark: 0x30221D)
-    static let raised = Color(light: 0xFFFDF8, dark: 0x5A4137)
-    static let blush = Color(light: 0xFFE1E1, dark: 0x4C2C2E)
-    static let edge = Color(light: 0xF0DCCD, dark: 0x5C463C)
-    static let rim = Color(light: 0xFFFFFF, dark: 0x6A5248)
-    static let shade = Color(light: 0x54372F, dark: 0x000000)
+    static var paper: Color { Color(light: 0xFFFAF0, dark: 0x211613) }
+    static var milk: Color { Color(light: 0xFFFDF8, dark: 0x30221D) }
+    static var raised: Color { Color(light: 0xFFFDF8, dark: 0x5A4137) }
+    static var blush: Color { Color(light: 0xFFE1E1, dark: 0x4C2C2E) }
+    static var edge: Color { Color(light: 0xF0DCCD, dark: 0x5C463C) }
+    static var rim: Color { Color(light: 0xFFFFFF, dark: 0x6A5248) }
+    static var shade: Color { Color(light: 0x54372F, dark: 0x000000) }
     // The character has a dark outline and often dark hair, so it keeps a softly lit backdrop at night.
     static let portrait = Color(night: 0xBC9088)
     static let swatchEdge = Color(night: 0x9A7F73)
@@ -50,15 +46,36 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-/// Applies the chosen appearance to the whole window, so sheets, alerts and the keyboard follow it too.
-/// A sheet that is already open can miss a change back to Automatic with preferredColorScheme.
+/// Applies light or dark and the text size to the whole window, so sheets, full-screen covers, alerts
+/// and the keyboard follow them too. A sheet that is already open can miss a change back to
+/// Automatic with preferredColorScheme.
 struct WindowAppearance: UIViewRepresentable {
     let appearance: Appearance
+    let size: AppLook.Size
     final class Probe: UIView {
         var style = UIUserInterfaceStyle.unspecified
+        var steps = 0
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            NotificationCenter.default.addObserver(self, selector: #selector(sizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+        }
+        required init?(coder: NSCoder) { fatalError("Not used in a storyboard") }
+        @objc private func sizeChanged() { apply() }
         func apply() {
-            guard let window, window.overrideUserInterfaceStyle != style else { return }
-            window.overrideUserInterfaceStyle = style
+            guard let window else { return }
+            if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
+            guard steps != 0 else {
+                if window.traitOverrides.contains(UITraitPreferredContentSizeCategory.self) {
+                    window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+                }
+                return
+            }
+            // The app’s own value is the phone’s setting, without this change.
+            let phone = UIApplication.shared.preferredContentSizeCategory
+            let sizes: [UIContentSizeCategory] = [.extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+                .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge]
+            let index = (sizes.firstIndex(of: phone) ?? 3) + steps
+            window.traitOverrides.preferredContentSizeCategory = sizes[min(sizes.count - 1, max(0, index))]
         }
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -69,18 +86,32 @@ struct WindowAppearance: UIViewRepresentable {
         let view = Probe()
         view.isUserInteractionEnabled = false
         view.style = appearance.style
+        view.steps = size.steps
         return view
     }
     func updateUIView(_ view: Probe, context: Context) {
         view.style = appearance.style
+        view.steps = size.steps
         // Wait until SwiftUI has finished this update before changing the window.
         DispatchQueue.main.async { view.apply() }
     }
 }
 
+/// Gives the whole app the chosen lettering, text size, accent colour and light or dark.
+struct Dressed<Content: View>: View {
+    let appearance: Appearance
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        content()
+            .fontDesign(LookStore.shared.look.text.design)
+            .tint(Color.rose)
+            .background(WindowAppearance(appearance: appearance, size: LookStore.shared.look.size))
+    }
+}
+
 extension Font {
     static func round(_ size: CGFloat, _ weight: Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        .system(size: size * LookStore.shared.look.size.factor, weight: weight, design: .chosen(or: .rounded))
     }
 }
 
