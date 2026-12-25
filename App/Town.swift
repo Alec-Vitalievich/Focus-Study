@@ -38,8 +38,9 @@ struct Wardrobe: View {
     @State private var look = Look()
     @State private var name = ""
     @State private var tab = 0
+    @FocusState private var naming: Bool
     var body: some View {
-        Page(title: "My character", icon: "petal") {
+        Page(title: "My character", icon: "petal", unsaved: look != studio.data.look || name != studio.data.name) {
             HStack(spacing: 10) {
                 ZStack {
                     Circle().fill(Color(light: 0xFFDBD8, dark: 0xBC9088)).frame(width: 120, height: 120)
@@ -50,6 +51,7 @@ struct Wardrobe: View {
                     Text("Name").font(.round(15)).foregroundStyle(Color.malt)
                     HStack(spacing: 5) {
                         TextField("Name", text: $name).onChange(of: name) { _, text in name = String(text.prefix(20)) }
+                            .focused($naming).submitLabel(.done)
                         Image(systemName: "pencil").foregroundStyle(Color.malt)
                     }.padding(12).tile(radius: 14)
                 }
@@ -88,6 +90,9 @@ struct Wardrobe: View {
             }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .padding(.horizontal, 21).padding(.vertical, 10).background(Color.paper)
         }.onAppear { look = studio.data.look; name = studio.data.name }
+            // The keyboard would cover the choices.
+            .onChange(of: tab) { naming = false }
+            .onChange(of: look) { naming = false }
     }
     func sample(_ item: Item) -> Look {
         var sample = look
@@ -145,7 +150,7 @@ struct Decorator: View {
         return p
     }
     var body: some View {
-        Page(title: "Decorate", icon: "petal") {
+        Page(title: "Decorate", icon: "petal", unsaved: draft != studio.data.setup) {
             Room(data: preview, preview: true).frame(height: 273).clipShape(RoundedRectangle(cornerRadius: 24))
             LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())]) {
                 ForEach(Slot.allCases) { pick in
@@ -218,7 +223,9 @@ struct Shop: View {
                             Group {
                                 if owned {
                                     let used = studio.data.setup.values.contains(item) || studio.data.look.outfit == item
-                                    Label(used ? "In use" : "Owned", systemImage: "checkmark.circle.fill").font(.round(14)).foregroundStyle(Color.sea)
+                                    Label { Text(used ? "In use" : "Owned") } icon: {
+                                        Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                                    }.font(.round(14)).foregroundStyle(Color.sea)
                                 } else { CoinCount(amount: item.details.price, size: 15) }
                             }.frame(height: 25)
                         }.padding(.vertical, 12).frame(maxWidth: .infinity).tile()
@@ -251,7 +258,7 @@ struct Shop: View {
                         }
                     }
                 }
-                Button("Keep in collection", role: .cancel) {}
+                Button("Keep in collection") {}
             }
         }
     }

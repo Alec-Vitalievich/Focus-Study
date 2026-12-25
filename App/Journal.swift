@@ -113,6 +113,8 @@ struct Journal: View {
                                     if done {
                                         Image(systemName: "checkmark").font(.round(month ? 8 : 12, .heavy))
                                             .foregroundStyle(Color.sea).fixedSize()
+                                            // VoiceOver reads a tick as “selected”.
+                                            .accessibilityHidden(true)
                                     }
                                 }
                         }
@@ -120,7 +122,7 @@ struct Journal: View {
                             Text(row.date.formatted(.dateTime.weekday(.narrow))).font(.round(13)).foregroundStyle(Color.malt)
                         }
                     }.contentShape(Rectangle())
-                }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))\(done ? ", goal met" : "")")
+                }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))\(done ? ", goal met" : "")").accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }
