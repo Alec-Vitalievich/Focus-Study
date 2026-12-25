@@ -191,6 +191,34 @@ import XCTest
         tap("Automatic")
         XCTAssertTrue(app.buttons["Automatic"].isSelected)
     }
+    func testColoursAndFonts() {
+        open()
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
+        shot("Rose home")
+        tap("Settings")
+        app.swipeUp()
+        for choice in ["theme-Lavender", "Book", "Largest"] {
+            let button = app.buttons[choice].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing \(choice)")
+            for _ in 0..<4 where !button.isHittable { app.swipeUp(velocity: .slow) }
+            button.tap()
+            XCTAssertTrue(button.isSelected, choice)
+        }
+        shot("Lavender settings")
+        for _ in 0..<4 where !app.buttons["Close"].isHittable { app.swipeDown() }
+        tap("Close")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        shot("Lavender home")
+        for page in ["Town", "Shop", "Journal"] {
+            tap(page)
+            sleep(1)
+            shot("Lavender " + page)
+            tap("Close")
+            sleep(1)
+        }
+        app.buttons["Break"].firstMatch.tap()
+        shot("Lavender break")
+    }
     /// A timer that ends while the character is being edited must not throw the changes away.
     func testFinishWhileEditing() {
         open("finishLater")

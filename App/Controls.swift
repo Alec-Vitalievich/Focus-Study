@@ -172,6 +172,36 @@ struct BackupFile: FileDocument {
     }
 }
 
+/// Changes show straight away, here and in the rest of the app.
+struct LookChoices: View {
+    private var text: Binding<Int> {
+        Binding(get: { AppLook.Lettering.allCases.dropFirst().firstIndex(of: LookStore.shared.look.text).map { $0 - 1 } ?? 0 },
+                set: { LookStore.shared.look.text = $0 == 0 ? .original : AppLook.Lettering.allCases[$0 + 1] })
+    }
+    private var size: Binding<Int> {
+        Binding(get: { AppLook.Size.allCases.firstIndex(of: LookStore.shared.look.size) ?? 1 },
+                set: { LookStore.shared.look.size = AppLook.Size.allCases[$0] })
+    }
+    var body: some View {
+        let store = LookStore.shared
+        Text("Colour").font(.round(20, .heavy))
+        VStack(spacing: 16) {
+            ThemeGrid(accent: 0xCF5569)
+            Divider()
+            ColorPicker("Choose my own colour", selection: .customLook, supportsOpacity: false)
+        }.padding().tile()
+        Hint("Shades are worked out for you, so words stay easy to read. The painted rooms keep their own colours.")
+        // Petal Study’s own lettering is the rounded one.
+        Text("Font").font(.round(20, .heavy))
+        PickerBar(labels: ["Rounded", "Plain", "Book"], index: text)
+        Text("Text size").font(.round(20, .heavy))
+        PickerBar(labels: AppLook.Size.allCases.map(\.rawValue), index: size)
+        if store.look != AppLook() {
+            Button("Back to the original look") { store.look = AppLook() }.foregroundStyle(Color.rose)
+        }
+    }
+}
+
 struct Preferences: View {
     @EnvironmentObject var studio: Studio
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
@@ -205,6 +235,7 @@ struct Preferences: View {
                 PickerBar(labels: Appearance.allCases.map(\.rawValue), index: appearanceIndex)
                 Hint("Automatic follows your device.")
             }
+            LookChoices()
             Group {
                 Text("Timer defaults").font(.round(20, .heavy))
                 ForEach(Mode.allCases, id: \.self) { mode in
