@@ -198,7 +198,7 @@ struct TryOut: View {
                 }
             }
             if item.canRecolour { Tints(title: "Try a colour", chosen: draft.paint[item.id] ?? 0) { draft.paint[item.id] = $0 == 0 ? nil : $0 } }
-            Hint("You can move it anywhere, and change its colour whenever you like.")
+            Hint(item.canRecolour ? "You can move it anywhere, and change its colour whenever you like." : "You can move it anywhere you like.")
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {

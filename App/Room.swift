@@ -230,6 +230,8 @@ struct Room: View {
         }
         .onChange(of: data.place) { (talk, camera, moods) = (nil, nil, [:]) }
         .onChange(of: data.seat) { withAnimation(.snappy) { (talk, camera) = (nil, nil) } }
+        // What was said before the timer started or stopped no longer fits.
+        .onChange(of: data.current == nil) { withAnimation(.snappy) { talk = nil } }
         .onChange(of: phase) { hour = .now; outlook = .now }
         .task(id: talk?.id) {
             guard talk != nil else { return }
