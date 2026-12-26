@@ -28,7 +28,7 @@ class Canvas:
         self.w, self.h, self.s = w, h, s; pw, ph = int(w*s), int(h*s); self.pw, self.ph = pw, ph
         self.rng = np.random.default_rng(seed); k = max(1, s/1.5)
         g = .55*_noise(seed, 1.5*k, pw, ph)+.45*_noise(seed+1, 3*k, pw, ph); self.tooth = np.clip((g-g.mean())/(g.std()*3.2)+.5, 0, 1)
-        b = .6*_noise(seed+2, 60*s, pw, ph)+.4*_noise(seed+3, 17*s, pw, ph); self.bloom = np.clip((b-b.mean())/(b.std()*3.4)+.5, 0, 1)
+        b = .62*_noise(seed+2, max(60, min(w,h)*.3)*s, pw, ph)+.28*_noise(seed+3, max(24, min(w,h)*.09)*s, pw, ph)+.10*_noise(seed+6, 14*s, pw, ph); self.bloom = np.clip((b-b.mean())/(b.std()*3.4)+.5, 0, 1)
         self.wx = (_noise(seed+4, 22*s, pw, ph)-.5)*2; self.wy = (_noise(seed+5, 22*s, pw, ph)-.5)*2
         self.px = np.zeros((ph, pw, 4), 'float32'); self.grey = np.zeros((ph, pw, 2), 'float32'); self.dyed = False; self._clip = None
         if back is not None: self.px[...] = np.append(rgb(back), 1)
@@ -68,13 +68,13 @@ class Canvas:
         got = self.shape(*(p if isinstance(p[0], list) else [p]), wob=wob)
         if got is None: return
         m, r = got; soft = cv2.GaussianBlur(m, (0,0), 4*self.s); rim = np.clip((1-soft)*2-.05, 0, 1)*m
-        t = (self.bloom[r]-.5)*2*wet+(self.tooth[r]-.5)*2*grain; dark = 1-(np.clip(t,-1,1)*.55+rim*edge)
+        t = (self.bloom[r]-.5)*2*wet; u = (self.tooth[r]-.5)*2*grain; dark = 1-(np.clip(t,0,1)*.20+u*.32+rim*edge)       # More pigment is a little darker, less lets the paper through.
         if fade is not None:                                    # from full strength at y0 to nothing at y1
             y = np.arange(r[0].start, r[0].stop)/self.s; m = m*np.clip((y-fade[1])/(fade[0]-fade[1]), 0, 1)[:, None].astype('float32')
         if dye is None:
-            base = rgb(color); self._lay(np.clip(base*dark[..., None]+np.clip(-t,0,1)[..., None]*.25*(1-base), 0, 1), None, m*alpha, r)
+            base = rgb(color); self._lay(np.clip(base*dark[..., None]+np.clip(-t,0,1)[..., None]*.55*(np.array((1,.985,.95),'float32')-base), 0, 1), None, m*alpha, r)
         else:
-            g = np.clip(dye*dark+np.clip(-t,0,1)*.22, 0, 1); self._lay(ramp(color, g), g, m*alpha, r)
+            g = np.clip(dye*dark+np.clip(-t,0,1)*.2, 0, 1); self._lay(ramp(color, g), g, m*alpha, r)
     def pen(self, lines, color=INK, width=2, rough=.45, alpha=.9, taper=(.2,.2), jitter=.4, dye=None, step=4):
         """Pencil strokes. `dye` gives a grey for lines on a part that can be recoloured."""
         if not lines: return
