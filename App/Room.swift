@@ -240,12 +240,21 @@ struct Room: View {
     }
     /// Above what was tapped, but never over your buddy’s face.
     private func place(_ talk: Talk, _ width: CGFloat, _ height: CGFloat, _ origin: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
-        let half: CGFloat = talk.person == nil ? 38 : 60, mine = data.sitting, size = mine.width * width
-        let head = CGRect(x: origin.x + mine.x * width - size * 0.36, y: origin.y + mine.y * height - size * (mine.upon ? 1.15 : 1.02), width: size * 0.72, height: size * 0.76)
-        let x = min(w - 135, max(135, origin.x + talk.spot.x * width)), highest = top + half, lowest = h - bottom - half + 34
-        func clear(_ y: CGFloat) -> Bool { !CGRect(x: x - 125, y: y - half, width: 250, height: half * 2).intersects(head) && (highest...max(highest, lowest)).contains(y) }
-        let usual = max(highest, min(lowest, origin.y + talk.spot.y * height - half + 8))
-        return CGPoint(x: x, y: [usual, head.minY - half - 4, head.maxY + half + 4].first(where: clear) ?? (talk.spot.y < mine.y - 0.1 ? highest : lowest))
+        let half: CGFloat = talk.person == nil ? 38 : 60
+        let mine = data.sitting, size: CGFloat = mine.width * width
+        let left: CGFloat = origin.x + mine.x * width - size * 0.36
+        let up: CGFloat = origin.y + mine.y * height - size * (mine.upon ? 1.15 : 1.02)
+        let head = CGRect(x: left, y: up, width: size * 0.72, height: size * 0.76)
+        let x: CGFloat = min(w - 135, max(135, origin.x + talk.spot.x * width))
+        let highest: CGFloat = top + half, lowest: CGFloat = h - bottom - half + 34
+        func clear(_ y: CGFloat) -> Bool {
+            let bubble = CGRect(x: x - 125, y: y - half, width: 250, height: half * 2)
+            return !bubble.intersects(head) && y >= highest && y <= max(highest, lowest)
+        }
+        let usual: CGFloat = max(highest, min(lowest, origin.y + talk.spot.y * height - half + 8))
+        let above: CGFloat = head.minY - half - 4, below: CGFloat = head.maxY + half + 4
+        let otherwise: CGFloat = talk.spot.y < mine.y - 0.1 ? highest : lowest
+        return CGPoint(x: x, y: [usual, above, below].first(where: clear) ?? otherwise)
     }
     /// Where the room’s top left corner goes, so that no edge comes into view.
     private func corner(_ width: CGFloat, _ height: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
@@ -280,7 +289,8 @@ struct Room: View {
                         head(someone.name, id: "person-" + someone.id, at, width, height) { greet(someone, at) }
                     } else if seat.id != data.seat && data.current == nil {
                         // Chairs at the bottom edge keep their button above the place name.
-                        let usual = at.y * height - at.width * width * 0.34, y = (0..<60).contains(usual - lowest + 16) ? lowest - 16 : usual
+                        let usual: CGFloat = at.y * height - at.width * width * 0.34, over: CGFloat = usual - lowest + 16
+                        let y: CGFloat = over >= 0 && over < 60 ? lowest - 16 : usual
                         Button { sit(seat.id) } label: {
                             Label("Sit", systemImage: "plus").font(.round(at.width > 0.14 ? 14 : 12, .heavy)).foregroundStyle(Color.rose)
                                 .padding(.horizontal, 10).frame(height: at.width > 0.14 ? 30 : 25).floating().frame(minWidth: 44, minHeight: 44)
