@@ -216,7 +216,9 @@ struct TryOut: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             let size = room(w, h)
+            // Up close the room is larger than its frame, and what’s cut off would still catch taps meant for the page.
             RoomScene(data: draft, width: size.width, still: true)
+                .allowsHitTesting(false).accessibilityHidden(true)
                 .offset(x: size.minX, y: size.minY)
                 .frame(width: w, height: h, alignment: .topLeading).clipped()
                 .overlay(alignment: .bottomTrailing) {
