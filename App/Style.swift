@@ -208,6 +208,8 @@ struct Page<Content: View>: View {
     var icon: String
     /// Closing the page would lose changes, so it asks first.
     var unsaved = false
+    /// Stays at the top while the rest scrolls.
+    var pinned: AnyView?
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) var dismiss
     @State private var leaving = false
@@ -222,10 +224,11 @@ struct Page<Content: View>: View {
                         .background(Color.edge.opacity(0.65), in: Circle())
                 }.accessibilityLabel("Close")
             }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
+            pinned
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) { content() }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 21).padding(.bottom, 32).padding(.top, 3)
+                    .padding(.horizontal, 21).padding(.bottom, 32).padding(.top, pinned == nil ? 3 : 14)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
         }.foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose)
             .font(.round(16, .semibold)).buttonStyle(Bounce()).presentationCornerRadius(32)

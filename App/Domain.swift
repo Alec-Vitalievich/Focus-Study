@@ -292,6 +292,8 @@ struct Profile: Codable {
     var alertsOffered = false
     var petals = true
     var music = false
+    /// The tune that repeats, by its file’s name. Without one, they all play in turn.
+    var tune: String?
     var history: [Entry] = []
     var current: Run?
     var savedSeconds = 0.0
@@ -491,6 +493,7 @@ extension Profile {
         try c.read(.alertsOffered, into: &alertsOffered)
         try c.read(.petals, into: &petals)
         try c.read(.music, into: &music)
+        try c.read(.tune, into: &tune)
         try c.read(.savedSeconds, into: &savedSeconds)
         try c.read(.sharing, into: &sharing)
         try c.read(.goals, into: &goals)

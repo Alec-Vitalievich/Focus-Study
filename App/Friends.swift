@@ -100,7 +100,7 @@ struct StudyCircle: Identifiable {
             let db = container.privateCloudDatabase
             let zone = try await db.save(CKRecordZone(zoneName: prefix + UUID().uuidString))
             let share = CKShare(recordZoneID: zone.zoneID)
-            share[CKShare.SystemFieldKey.title] = "Study with \(me.name) in Petal Study" as CKRecordValue
+            share[CKShare.SystemFieldKey.title] = "Study with \(me.name) in Benkyo Buddy" as CKRecordValue
             share.publicPermission = .none
             let root = CKRecord(recordType: "StudyCircle", recordID: .init(recordName: "progress", zoneID: zone.zoneID))
             root["cards"] = try JSONEncoder().encode([me]) as CKRecordValue
@@ -235,7 +235,7 @@ struct FriendsPage: View {
     var body: some View {
         Page(title: "Friends", icon: "Friends") {
             HStack(spacing: 12) {
-                Avatar(look: me.look).frame(width: 75).portrait()
+                Avatar(look: me.look, width: 75).portrait()
                 VStack(alignment: .leading, spacing: 6) {
                     Text("\(me.name) · You").font(.round(19, .heavy))
                     Text(me.summary).foregroundStyle(Color.malt).font(.round(14))
@@ -271,7 +271,7 @@ struct FriendsPage: View {
                     if circle.members.isEmpty { Hint("Waiting for a friend. Open the invite to share it again.") }
                     ForEach(circle.members) { card in
                         HStack {
-                            Avatar(look: card.look).frame(width: 66).portrait()
+                            Avatar(look: card.look, width: 66).portrait()
                             VStack(alignment: .leading) {
                                 Text(String(card.name.prefix(24))).font(.round(18,.heavy))
                                 Text(card.summary).font(.round(14)).foregroundStyle(Color.malt)

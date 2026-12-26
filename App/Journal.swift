@@ -163,12 +163,12 @@ private struct GiftCard: View {
     }
     @ViewBuilder private func picture(_ gift: StreakGift) -> some View {
         if let item = gift.item {
-            if item.kind == .desktop { Sticker(item.id, 44) } else { Avatar(look: wearing(item)).frame(width: 44) }
+            if item.kind == .desktop { Sticker(item.id, 44) } else { Avatar(look: wearing(item), width: 46) }
         } else { Sticker("coin", 38) }
     }
     private func wearing(_ item: Item) -> Look {
         var look = studio.data.look
-        if item.kind == .extra { look.extra = item } else { look.outfit = item }
+        if item.kind == .extra { look.extra = item } else { (look.outfit, look.dye) = (item, nil) }
         return look
     }
 }

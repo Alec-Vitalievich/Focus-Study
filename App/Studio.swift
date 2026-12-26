@@ -3,7 +3,7 @@ import UserNotifications
 import AVFoundation
 
 enum Panel: String, Identifiable {
-    case avatar, settings, decor, town, shop, friends, journal, tasks, duration, blocking, reward
+    case avatar, settings, decor, town, shop, treats, friends, journal, tasks, duration, blocking, reward
     var id: String { rawValue }
     var height: PresentationDetent {
         switch self {
@@ -19,7 +19,7 @@ enum Panel: String, Identifiable {
         didSet {
             persist()
             if data.history.count != oldValue.history.count || data.goals != oldValue.goals { refreshGoal() }
-            if data.music != oldValue.music { updateMusic() }
+            if data.music != oldValue.music || data.tune != oldValue.tune { updateMusic() }
             if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline { showTimer() }
             if data.sharing && (data.current?.deadline != oldValue.current?.deadline || data.place != oldValue.place ||
                 data.name != oldValue.name || data.look != oldValue.look || data.history.count != oldValue.history.count) {
@@ -35,7 +35,6 @@ enum Panel: String, Identifiable {
     @Published var offeringAlerts = false
     let friends = CircleService()
     private var rewardWaiting = false
-    private var music: AVAudioPlayer?
     private var bell: AVAudioPlayer?
     private var storage = URL.applicationSupportDirectory.appending(path: "Study.json")
     private var canSave = true
@@ -73,23 +72,35 @@ enum Panel: String, Identifiable {
             if value == "finishLater" { data.begin(at: Date() - 40, seconds: 60) }
             if value == "finish" { data.begin(at: Date() - 57, seconds: 60) }
             if value == "furnished" {
-                data.owned.formUnion([.bookcase, .seat, .lamp, .sakura])
-                data.setup = [.floor: .seat, .corner: .bookcase, .left: .lamp, .right: .sakura]
-                data.look.skin = 3
-                data.look.hair = 4
-                data.look.color = 0
+                data.owned.formUnion([.tatamiBed, .kotatsu, .makeupTable, .bookcase, .lamp, .sakura, .rug, .wallShelf, .kitten, .paperLamp, .matcha, .onigiri])
+                data.putAway(.lowTable)
+                for (item, x, y) in [(Item.rug, 0.5, 0.96), (.tatamiBed, 0.22, 0.86), (.kotatsu, 0.56, 0.95), (.makeupTable, 0.83, 0.75), (.bookcase, 0.36, 0.70), (.wallShelf, 0.8, 0.36), (.paperLamp, 0.62, 0.69)] {
+                    data.place(item, at: Spot(x: x, y: y))
+                }
+                for item in [Item.lamp, .sakura, .kitten] { data.bringHome(item) }
+                data.paint = ["kotatsu": 2, "rug": 5]
+                data.look.skin = 0xB5774B
+                (data.look.hair, data.look.fringe, data.look.color) = (.curls, .curly, 0x2E2629)
                 data.look.outfit = .mint
-                data.look.accessory = 2
+                data.look.glasses = true
+                data.treat = .matcha
+            }
+            if value == "rich" {
+                data.balance = 5000
+                data.treat = nil
+            }
+            if value == "resting" {
+                data.owned.insert(.onigiri)
+                (data.treat, data.mode, data.place) = (.onigiri, .rest, .cafe)
+                data.begin(at: Date() - 5)
             }
         }
         #endif
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-        music = player("Spring")
-        music?.numberOfLoops = -1
         bell = player("Bell")
         updateMusic()
         refreshGoal()
-        AutoBackup.shared.use(.init(title: "Petal Study backup") { [weak self] in
+        AutoBackup.shared.use(.init(title: "Benkyo Buddy backup") { [weak self] in
             guard let self, self.canSave else { throw CocoaError(.fileReadCorruptFile) }
             let backup = Backup(profile: self.data)
             return {
@@ -115,7 +126,7 @@ enum Panel: String, Identifiable {
         return try? AVAudioPlayer(contentsOf: url)
     }
     func updateMusic() {
-        if data.music { music?.play() } else { music?.pause() }
+        MusicBox.shared.set(on: data.music, only: data.tune)
     }
     func persist() {
         guard canSave else { return }

@@ -1,7 +1,12 @@
 import Foundation
 
-/// Opens a save written by Petal Study 1.0.0. Add a file for each release that changes the saved data.
+/// Opens saves written by older versions, when the app was called Petal Study. Add a file for each release that changes the saved data.
 func checkSaves() throws {
+    // Any buddy has an app icon.
+    for _ in 0..<300 {
+        let parts = Look.surprise(from: [.peach]).icon.split(separator: "-")
+        precondition(Look.iconCuts.contains(parts[1..<(parts.count - 2)].joined(separator: "-")))
+    }
     let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Saves/1.0.0.json")
     let old = try Data(contentsOf: file)
     let p = try JSONDecoder().decode(Profile.self, from: old)
@@ -23,8 +28,13 @@ func checkSaves() throws {
     let recent = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: goalFile))
     precondition(recent.goals == [Goal(from: Date(timeIntervalSinceReferenceDate: 800020800), minutes: 30),
                                   Goal(from: Date(timeIntervalSinceReferenceDate: 800193600), minutes: 0)] && recent.usable)
+    let last = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent("1.6.0.json")))
+    precondition(last.name == "Clover" && last.balance == 430 && last.place == .tea && last.gifts == [3] && last.drift == .butterflies && last.hasSet(.spring) && last.usable)
+    precondition(last.look.skin == 0x98593B && last.look.hair == .waves && last.look.color == 0xEE9CB0 && last.look.eyes == .lashes && last.look.tie == .bow)
+    precondition(last.look.outfit == .kimono && last.look.extra == .headphones && last.streak(at: Date(timeIntervalSinceReferenceDate: 820002000)).best == 1)
+    precondition(Set(last.decor.map(\.item)) == [.lowTable, .seat, .blossomTree, .moon, .tulips] && last.placed(.moon)?.on == .lowTable && last.music && last.tune == nil)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 29)
+    precondition(Mirror(reflecting: p).children.count == 30)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {

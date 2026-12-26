@@ -53,7 +53,7 @@ private extension StudyActivity.ContentState {
         return focus ? "Focus" : "Break"
     }
     func note(_ done: Bool) -> String {
-        if done { return focus ? "Open Petal Study for your coins" : "Ready for another session?" }
+        if done { return focus ? "Open Benkyo Buddy for your coins" : "Ready for another session?" }
         return focus ? subject : "Rest a little"
     }
 }

@@ -10,8 +10,24 @@ import XCTest
     }
     func tap(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[title].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing \(title)", file: file, line: line)
+        for _ in 0..<5 where !button.waitForExistence(timeout: 3) || !button.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(button.exists, "Missing \(title)", file: file, line: line)
         button.tap()
+    }
+    /// The first button whose identifier starts like this and can be touched.
+    func first(_ start: String) -> XCUIElement? {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", start)).allElementsBoundByIndex.first { $0.isHittable }
+    }
+    func walk(to place: String, title: String) {
+        tap("Town")
+        tap("place-" + place)
+        let enter = app.buttons["enter"].firstMatch
+        // Walking takes a few seconds.
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 12))
+        XCTAssertTrue(enter.waitForExistence(timeout: 12))
+        shot("Town, at " + title)
+        enter.tap()
+        XCTAssertTrue(app.buttons["Location, " + title].waitForExistence(timeout: 5))
     }
     func testFocusThenBreak() {
         open()
@@ -45,9 +61,7 @@ import XCTest
         app.buttons["Teal"].tap()
         tap("Save and select")
         XCTAssertTrue(app.buttons["subject"].label.contains("History"))
-        tap("Town")
-        tap("place-Cafe")
-        XCTAssertTrue(app.buttons["Location, Parisian Café"].waitForExistence(timeout: 4))
+        walk(to: "Cafe", title: "Parisian Café")
         tap("Journal")
         tap("Month")
         XCTAssertTrue(app.staticTexts["History"].exists)
@@ -57,16 +71,117 @@ import XCTest
         tap("Shop")
         tap("item-lamp")
         tap("Buy")
-        tap("Place in My Room · Desk left")
+        tap("Put in My Room")
         XCTAssertTrue(app.buttons["70 coins. Open shop"].waitForExistence(timeout: 4))
         tap("Decorate room")
-        XCTAssertTrue(app.buttons["Matcha lamp"].exists)
+        XCTAssertTrue(app.buttons["placed-lamp"].waitForExistence(timeout: 5))
         tap("Save room")
         tap("Edit my character")
         tap("Hair")
         tap("Buns")
+        XCTAssertTrue(app.buttons["Buns"].isSelected)
         tap("Save character")
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 4))
+    }
+    /// Sits somewhere else, then says hello to someone.
+    func testSeatsAndPeople() {
+        for place in ["Cafe", "Tea", "Library", "Hall"] {
+            open(place)
+            XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
+            sleep(1)
+            shot(place)
+            guard let seat = first("seat-") else { XCTFail("No free seat in \(place)"); return }
+            let name = seat.identifier
+            seat.tap()
+            XCTAssertTrue(app.buttons[name].waitForNonExistence(timeout: 4))
+            if let person = first("person-") {
+                person.tap()
+                XCTAssertTrue(app.buttons["Wave"].waitForExistence(timeout: 3))
+                shot(place + ", saying hello")
+                tap("Wave")
+            }
+            if let sight = first("sight-") { sight.tap() }
+            sleep(1)
+            shot(place + ", another seat")
+        }
+    }
+    func testDecorating() {
+        open("furnished")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
+        sleep(1)
+        shot("Furnished room")
+        tap("Decorate room")
+        let bed = app.buttons["placed-tatamiBed"].firstMatch
+        XCTAssertTrue(bed.waitForExistence(timeout: 5))
+        shot("Decorator")
+        let before = bed.frame
+        let hold = bed.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7))
+        hold.press(forDuration: 0.1, thenDragTo: hold.withOffset(CGVector(dx: 45, dy: 12)))
+        sleep(1)
+        XCTAssertGreaterThan(bed.frame.midX, before.midX + 25)
+        tap("Stars")
+        tap("Lilac")
+        shot("Decorator, bed moved")
+        tap("Flip")
+        tap("Save room")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("Room with the bed moved")
+        tap("Decorate room")
+        XCTAssertTrue(bed.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(bed.frame.midX, before.midX + 25)
+        tap("Walls")
+        tap("Sage")
+        shot("Decorator, walls")
+        tap("Save room")
+    }
+    func testTreats() {
+        open("rich")
+        tap("Break")
+        tap("treat")
+        tap("Find more in the shop")
+        shot("Treats")
+        tap("item-matcha")
+        tap("Buy")
+        tap("Have it on my breaks")
+        tap("Start break")
+        sleep(3)
+        shot("Matcha break")
+        open("resting")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 8))
+        sleep(2)
+        shot("Onigiri break in the café")
+    }
+    func testWardrobe() {
+        open()
+        tap("Edit my character")
+        for tab in ["Face", "Eyes", "Hair", "Extras", "Clothes"] {
+            tap(tab)
+            sleep(1)
+            shot("Wardrobe, " + tab)
+        }
+        tap("Surprise me")
+        sleep(1)
+        shot("Wardrobe, surprise")
+        tap("Save character")
+        sleep(1)
+        shot("Surprise buddy at home")
+    }
+    /// The Home Screen icon follows the buddy.
+    func testMatchingIcon() {
+        open("icon")
+        tap("Edit my character")
+        tap("Hair")
+        tap("Buns")
+        tap("Save character")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ok = springboard.buttons["OK"].firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 8), "iOS says when an icon changes")
+        shot("Icon changed")
+        ok.tap()
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("Home Screen")
     }
     func testSeasonalSets() {
         open()
