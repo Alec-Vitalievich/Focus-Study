@@ -1,0 +1,42 @@
+{
+ "page": "https://www.de-bra.nl/arrangements.html",
+ "licenceWords": "My arrangements and compositions have a Creative Commons Attribution license meaning you can use them as long as you mention my name. You can adapt my arrangements for a different orchestra too as long as you keep mentioning my name as your source.",
+ "recordingWords": "All recordings believed to be in the public domain are served from this server.",
+ "performerPage": "https://www.de-bra.nl/Professor-P.html",
+ "performerWords": "To illustrate some of my arrangements I create multi-track recordings, and publish them as performed by \"Professor P\". Contrary to the other ensembles ARTE and Kwintissimo you cannot book the ensemble \"Professor P\" as all parts are recorded by the same person (me).",
+ "read": "2026-12-26",
+ "recordings": [
+  {
+   "title": "Swan Lake (mini-suite), Pyotr Tchaikovsky",
+   "performer": "Professor P",
+   "address": "https://www.de-bra.nl/muziek/Swan-Lake.mp3",
+   "file": "Swan-Lake.m4a",
+   "length": "7:12",
+   "licence": "My arrangements and compositions have a Creative Commons Attribution license meaning you can use them as long as you mention my name. You can adapt my arrangements for a different orchestra too as long as you keep mentioning my name as your source."
+  },
+  {
+   "title": "Waltz from Sleeping Beauty, Pyotr Tchaikovsky, opus 66a",
+   "performer": "Professor P",
+   "address": "https://www.de-bra.nl/muziek/Waltz-Sleeping-Beauty.mp3",
+   "file": "Waltz-Sleeping-Beauty.m4a",
+   "length": "4:40",
+   "licence": "My arrangements and compositions have a Creative Commons Attribution license meaning you can use them as long as you mention my name. You can adapt my arrangements for a different orchestra too as long as you keep mentioning my name as your source."
+  },
+  {
+   "title": "Valse from Coppelia, L. Delibes",
+   "performer": "Professor P",
+   "address": "https://www.de-bra.nl/muziek/Valse-Coppelia.mp3",
+   "file": "Valse-Coppelia.m4a",
+   "length": "3:23",
+   "licence": "My arrangements and compositions have a Creative Commons Attribution license meaning you can use them as long as you mention my name. You can adapt my arrangements for a different orchestra too as long as you keep mentioning my name as your source."
+  },
+  {
+   "title": "Valse Lente, Sylvia Suite, L. Delibes",
+   "performer": "Professor P",
+   "address": "https://www.de-bra.nl/muziek/Valse-Lente-Delibes.mp3",
+   "file": "Valse-Lente-Delibes.m4a",
+   "length": "2:34",
+   "licence": "My arrangements and compositions have a Creative Commons Attribution license meaning you can use them as long as you mention my name. You can adapt my arrangements for a different orchestra too as long as you keep mentioning my name as your source."
+  }
+ ]
+}
