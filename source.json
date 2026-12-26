@@ -1,18 +1,28 @@
 {
-  "name": "Petal Study",
+  "name": "Benkyo Buddy",
   "identifier": "studio.petalstudy.PetalStudy.source",
   "sourceURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/source.json",
   "website": "https://alec-vitalievich.github.io/Focus-Study/",
   "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/icon.png",
   "apps": [
     {
-      "name": "Petal Study",
+      "name": "Benkyo Buddy",
       "developerName": "Alec-Vitalievich",
       "bundleIdentifier": "studio.petalstudy.PetalStudy",
       "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/icon.png",
       "subtitle": "Study timer",
       "localizedDescription": "Choose a task, start a focus session and earn coins to decorate your own little study room. The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities.",
       "versions": [
+        {
+          "version": "2.0.0",
+          "buildVersion": "10",
+          "size": 70467671,
+          "sha256": "59e500ee71e93484faa6e78eb82e223ef3d94bf7ef168b1e66e81f2a1e4a24d1",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Focus-Study/releases/download/v2.0.0/PetalStudy.ipa",
+          "date": "2026-12-26T12:42:36Z",
+          "localizedDescription": "Meet Benkyo Buddy: new hand-drawn buddies and rooms, a town to walk around, seats and people, free decorating, break treats and ballet music"
+        },
         {
           "version": "1.6.0",
           "buildVersion": "9",
