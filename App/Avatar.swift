@@ -16,6 +16,14 @@ extension Look {
         case .indigo: return 0x535487
         case .honey: return 0xF6BD55
         case .berry: return 0xCB5674
+        case .strawberry: return 0xF5727F
+        case .night: return 0x4C4F86
+        case .cloud: return 0xB9DDF2
+        case .cardigan: return 0xFFC3D3
+        case .stripes: return 0xFFF7EA
+        case .maple: return 0xC9713F
+        case .snowflake: return 0x5C8FB8
+        case .moonrobe: return 0x6B5CA5
         default: return 0xFFF4D9
         }
     }
@@ -209,6 +217,10 @@ private final class CharacterBrush {
             line([[110,130],[120,124,130,130]],ink,3)
         }
         hairdo(cut)
+        if let extra = person.extra {
+            wear(extra)
+            return
+        }
         switch person.accessory {
         case 1:
             blossom(185,87,1.14)
@@ -220,6 +232,80 @@ private final class CharacterBrush {
             fill(curve([[0,0],[-25,-30,-36,1,-24,15],[-15,20,16,-23,24,-14],[32,-4,32,31,0,0]]),0xFA7487,2,0x963F49,25)
             oval(0,0,14,15,0xFF9FA1,2,0x963F49)
             c.restoreGState()
+        default: break
+        }
+    }
+    func star(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ v: Paint, _ width: CGFloat = 1.6) {
+        c.saveGState()
+        c.translateBy(x: x, y: y)
+        c.scaleBy(x: size, y: size)
+        fill(curve([[0,-10],[2.6,-3.4],[9.6,-3],[4.2,1.6],[6,8.4],[0,4.6],[-6,8.4],[-4.2,1.6],[-9.6,-3],[-2.6,-3.4],[0,-10]]),v,width,0xA66A2C,18)
+        c.restoreGState()
+    }
+    func leaf(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ turn: CGFloat, _ v: Paint = 0x8FBF62) {
+        c.saveGState()
+        c.translateBy(x: x, y: y)
+        c.rotate(by: turn)
+        c.scaleBy(x: size, y: size)
+        fill(curve([[0,0],[-9,-10,0,-22],[9,-10,0,0]]),v,1.4,0x55702F,18)
+        c.restoreGState()
+    }
+    /// Things from the shop go on top of the hair.
+    func wear(_ item: Item) {
+        switch item {
+        case .ears:
+            both {
+                fill(curve([[42,62],[34,8],[42,2,50,8],[92,34],[60,40,42,62]]),0xFFF3E4,2.8,ink,20)
+                fill(curve([[50,49],[46,21],[78,37],[60,40,50,49]]),0xFFA9B4)
+            }
+        case .headphones:
+            line([[37,112],[22,14,120,12],[218,14,203,112]],ink,15)
+            line([[37,112],[22,14,120,12],[218,14,203,112]],0xFFF3E4,9.5)
+            both {
+                fill(CGPath(roundedRect: CGRect(x: 19, y: 96, width: 33, height: 56), cornerWidth: 15, cornerHeight: 15, transform: nil),0xF98BA0,2.8,ink,26)
+                oval(35,124,14,26,0xFFC4CF,1.6,border)
+            }
+        case .stars:
+            star(183,72,1.55,0xFFD257)
+            star(203,97,0.95,0xFFB4C6)
+            star(161,52,0.85,0x9FD4EE)
+        case .goldStar:
+            line([[42,72],[120,18,198,72]],0xA66A2C,9)
+            line([[42,72],[120,18,198,72]],0xFBD067,5.5)
+            star(120,35,2.7,0xFFD03F,1.1)
+            star(80,45,1.1,0xFFE48A)
+            star(160,45,1.1,0xFFE48A)
+        case .crown:
+            line([[39,86],[120,20,201,86]],0x6E9A47,6)
+            for (x, y, turn) in [(52.0,72.0,-1.3),(82,50,-0.7),(158,50,0.7),(188,72,1.3),(103,43,-0.3),(138,43,0.4)] as [(CGFloat, CGFloat, CGFloat)] { leaf(x,y,0.95,turn) }
+            blossom(120,44,1.16)
+            blossom(89,52,0.86)
+            blossom(151,52,0.86)
+            blossom(62,68,0.74)
+            blossom(178,68,0.74)
+            blossom(45,86,0.56)
+            blossom(195,86,0.56)
+        case .straw:
+            fill(curve([[8,82],[14,58,64,52],[176,52],[226,58,232,82],[214,96,120,74],[26,96,8,82]]),0xF4D28B,2.8,ink,22)
+            fill(curve([[58,62],[60,4,120,4],[180,4,182,62],[120,78,58,62]]),0xF9DDA0,2.8,ink,26)
+            fill(curve([[58,62],[58,46],[120,62,182,46],[182,62],[120,79,58,62]]),0xF07D8C,2.2,ink,16)
+            line([[78,30],[90,14,108,12]],0xFFF6D8,5,0.8)
+            blossom(166,58,0.8)
+        case .beret:
+            fill(curve([[40,72],[18,48,54,22],[96,-4,152,10],[214,22,206,64],[160,50,120,52],[76,54,40,72]]),0xC24B66,2.8,ink,28)
+            line([[122,12],[122,6,130,5]],ink,8)
+            line([[122,12],[122,6,130,5]],0xC24B66,4)
+            line([[56,44],[72,24,96,18]],0xF08BA0,5,0.75)
+            leaf(178,48,0.8,0.5)
+            oval(170,50,11,11,0xFFD25C,1.6,border)
+        case .earmuffs:
+            line([[38,112],[28,14,120,13],[212,14,202,112]],ink,11)
+            line([[38,112],[28,14,120,13],[212,14,202,112]],0x8FC4E0,6)
+            both {
+                for (x, y) in [(24.0,112.0),(44,108),(22,132),(46,134),(34,144),(34,102)] as [(CGFloat, CGFloat)] { oval(x,y,25,25,0xFFFFFF,2.4,0xA98A86) }
+                oval(34,122,38,42,0xFFFFFF)
+                line([[24,114],[28,107,36,108]],0xF6D6DC,3)
+            }
         default: break
         }
     }
@@ -274,6 +360,68 @@ private final class CharacterBrush {
                 oval(93,184,52,24,tone(fabric,12),2,border)
                 line([[106,192],[104,211]],cream,3)
             }
+        } else if o == .strawberry {
+            for (x, y) in [(76.0,214.0),(98,234),(146,232),(166,212),(120,222),(82,238),(160,238)] as [(CGFloat, CGFloat)] { line([[x,y],[x,y+3.5]],0xFFE9A8,3) }
+            both { for turn: CGFloat in [2.3, 2.75, 3.2] { leaf(102 - (turn - 2.3) * 22,181,1.05,turn) } }
+            oval(120,186,40,13,0x8FBF62,2,0x55702F)
+        } else if o == .night {
+            both {
+                oval(93,184,52,24,tone(fabric,18),2,border)
+                line([[106,192],[104,211]],0xFFE48A,3)
+            }
+            star(76,216,0.6,0xFFE48A,0)
+            star(150,228,0.85,0xFFE48A,0)
+            star(92,236,0.45,0xFFFFFF,0)
+            star(170,208,0.45,0xFFFFFF,0)
+        } else if o == .cloud {
+            for (x, y) in [(84.0,212.0),(150,226),(104,238)] as [(CGFloat, CGFloat)] {
+                oval(x-6,y+2,13,9,0xFFFFFF)
+                oval(x+6,y+2,13,9,0xFFFFFF)
+                oval(x,y-2,13,12,0xFFFFFF)
+            }
+            both { fill(curve([[84,177],[86,198,110,204,120,184],[84,177]]),0xFFFFFF,2,0x7FA6C4) }
+            oval(120,204,7,7,0xFFE48A,1.5,border)
+        } else if o == .cardigan || o == .maple {
+            fill(curve([[92,174],[120,226],[148,174],[92,174]]),cream,2,border)
+            line([[120,226],[120,246]],border,2)
+            line([[91,175],[120,227],[149,175]],tone(fabric,-34),5)
+            oval(126,234,7,7,cream,1.5,border)
+            if o == .cardigan {
+                blossom(78,212,0.5)
+                blossom(162,212,0.5)
+                blossom(94,234,0.36)
+            } else {
+                for (x, y, turn) in [(78.0,218.0,-0.5),(162,218,0.5),(98,240,0.2)] as [(CGFloat, CGFloat, CGFloat)] { leaf(x,y,0.75,turn,0xF6BD55) }
+            }
+        } else if o == .stripes {
+            c.saveGState()
+            c.addPath(curve([[54,246],[55,195,74,176,99,170],[139,170],[176,169,185,211,186,246],[54,246]]))
+            c.clip()
+            for y: CGFloat in [196, 212, 228, 244] { line([[50,y],[120,y+8,190,y]],0x4F86B5,5.5) }
+            c.restoreGState()
+            line([[94,176],[120,196,146,176]],0x4F86B5,7)
+            fill(curve([[120,200],[104,190],[104,212],[120,200],[136,190],[136,212],[120,200]]),0xF0626F,2,border)
+        } else if o == .snowflake {
+            line([[62,214],[120,224,178,214]],0xFFFFFF,3)
+            line([[60,240],[120,250,180,240]],0xFFFFFF,3)
+            for x: CGFloat in [78, 106, 134, 162] {
+                let y: CGFloat = 230 + (1 - abs(x - 120) / 60) * 5
+                for turn in 0..<3 {
+                    let a = CGFloat(turn) * .pi / 3
+                    line([[x - cos(a) * 6,y - sin(a) * 6],[x + cos(a) * 6,y + sin(a) * 6]],0xFFFFFF,2)
+                }
+            }
+            fill(curve([[88,174],[120,204,152,174],[146,190,120,196],[94,190,88,174]]),0xFFFFFF,2,0x6F94B4)
+        } else if o == .moonrobe {
+            line([[148,179],[94,239]],0xFFE9A8,13)
+            line([[89,178],[146,235]],0xFFE9A8,15)
+            line([[89,178],[146,235]],tone(fabric,-40),3)
+            star(152,204,0.8,0xFFE48A,0)
+            star(80,200,0.55,0xFFFFFF,0)
+            star(167,190,0.4,0xFFFFFF,0)
+            line([[73,226],[165,226]],0xF7B7CC,18)
+            oval(120,226,22,22,0xFFE48A,2,border)
+            oval(125,223,16,16,0xF7B7CC)
         } else if o == .sailor {
             line([[76,184],[120,208],[164,184]],0x344D70,17)
             line([[76,184],[120,208],[164,184]],cream,2)

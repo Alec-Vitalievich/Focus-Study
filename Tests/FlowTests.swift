@@ -68,6 +68,51 @@ import XCTest
         tap("Save character")
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 4))
     }
+    func testSeasonalSets() {
+        open()
+        tap("Shop")
+        tap("sets")
+        XCTAssertTrue(app.buttons["sets"].label.contains("Back to the shop"))
+        shot("Seasonal sets")
+        app.swipeUp()
+        shot("Seasonal sets, lower")
+    }
+    func testStreakGift() {
+        open("journal")
+        let gift = app.buttons["gift-3"].firstMatch
+        XCTAssertTrue(gift.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !gift.isHittable { app.swipeUp(velocity: .slow) }
+        shot("Streak gift")
+        gift.tap()
+        XCTAssertTrue(gift.waitForNonExistence(timeout: 5))
+        shot("Streak gift opened")
+    }
+    /// Swipe down from the top to see the Lock Screen while a timer runs.
+    func testLockScreenTimer() {
+        open()
+        tap("Start focus")
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("Dynamic Island")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+        sleep(3)
+        shot("Lock Screen timer")
+        app.activate()
+        tap("End session")
+        app.alerts.buttons["End session"].tap()
+    }
+    func testAutomaticBackupChoice() {
+        open()
+        tap("Settings")
+        let choose = app.buttons["autoBackup"].firstMatch
+        for _ in 0..<7 where !choose.isHittable { app.swipeUp() }
+        shot("Automatic backups")
+        choose.tap()
+        sleep(4)
+        shot("Folder picker")
+    }
     func testDailyGoal() {
         open()
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))

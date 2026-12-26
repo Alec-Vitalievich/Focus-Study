@@ -148,6 +148,10 @@ struct Reward: View {
                         Label("You met your \(goalText(goal)) goal for the day!", systemImage: "checkmark.circle.fill")
                             .multilineTextAlignment(.center).foregroundStyle(Color.sea)
                     }
+                    if receipt.goal != nil && !studio.data.waitingGifts(studio.data.streak(at: .now)).isEmpty {
+                        Label("A streak gift is waiting in your journal", systemImage: "gift.fill")
+                            .multilineTextAlignment(.center).foregroundStyle(Color.rose)
+                    }
                     if run.protected { Label("App block bonus included", systemImage: "shield.fill").foregroundStyle(Color.sea) }
                 }.padding(.vertical, 12).frame(maxWidth: .infinity)
                 Action(title: focus ? "Set up a break" : "Set up focus", symbol: focus ? "cup.and.saucer.fill" : "book.fill", mint: focus) {
@@ -205,6 +209,7 @@ struct LookChoices: View {
 struct Preferences: View {
     @EnvironmentObject var studio: Studio
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
+    @AppStorage(LockTimer.setting) private var lockTimer = true
     @State private var error = false
     @State private var exporting = false
     @State private var importing = false
@@ -218,7 +223,16 @@ struct Preferences: View {
             VStack(spacing: 16) {
                 Toggle("Music box", isOn: $studio.data.music)
                 Divider()
-                Toggle("Falling petals", isOn: $studio.data.petals)
+                Toggle(studio.data.drifts.count > 1 ? "Floating scenery" : "Falling petals", isOn: $studio.data.petals)
+                if studio.data.petals && studio.data.drifts.count > 1 {
+                    HStack {
+                        Text("What floats by")
+                        Spacer()
+                        Picker("What floats by", selection: $studio.data.drift) {
+                            ForEach(studio.data.drifts, id: \.self) { Text($0.rawValue).tag($0) }
+                        }.labelsHidden().tint(.rose).accessibilityIdentifier("drift")
+                    }
+                }
                 Divider()
                 Toggle("Timer notifications", isOn: Binding(get: { studio.data.alerts }, set: { enabled in
                     Task { @MainActor in
@@ -228,6 +242,15 @@ struct Preferences: View {
                 if error {
                     Hint("Allow notifications for Petal Study in Settings to hear when a session ends in the background.")
                     Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                }
+                Divider()
+                if LockTimer.supported {
+                    Toggle("Timer on the Lock Screen", isOn: $lockTimer).onChange(of: lockTimer) { studio.showTimer() }
+                    if lockTimer && !LockTimer.allowed {
+                        Hint("To see it, allow Live Activities for Petal Study in the Settings app.")
+                    }
+                } else {
+                    Hint("The Lock Screen timer needs Petal Study to be installed directly with its extension. It can’t show from inside LiveContainer.")
                 }
             }.padding().tile().tint(.seaFill)
             Group {
@@ -247,7 +270,7 @@ struct Preferences: View {
             }
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))
-            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins.")
+            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal.")
             Text("Your data").font(.round(20, .heavy))
             Hint("Your room, tasks and study history are stored on this device.\(Edition.community ? "" : " Only friends you share with on iCloud can see your profile, study totals and current study room and finish time. Your task names and Screen Time selections stay private.")")
             VStack(alignment: .leading, spacing: 16) {
@@ -256,6 +279,8 @@ struct Preferences: View {
                 Button { importing = true } label: { Label("Restore a backup", systemImage: "square.and.arrow.down") }
                     .disabled(studio.data.current != nil)
             }.frame(maxWidth: .infinity, alignment: .leading).padding().tile()
+            VStack(alignment: .leading, spacing: 16) { AutoBackupRows(small: .round(14)) }.frame(maxWidth: .infinity, alignment: .leading).padding().tile()
+            Hint("Automatic backups go to a folder you pick. A copy is saved when you leave the app, and the last 7 days are kept. Anyone who can open that folder can read them.")
             Hint(studio.data.current == nil ? "Use a backup to move your room, coins, tasks and journal to another device." : "Finish your session before restoring a backup.")
         }
         .task { if await studio.alertsBlocked() { error = true } }

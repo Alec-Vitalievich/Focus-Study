@@ -17,19 +17,30 @@ enum Place: String, Codable, CaseIterable, Identifiable {
 struct Look: Codable, Equatable {
     var skin = 1, face = 0, eyes = 0, hair = 0, color = 1, accessory = 1
     var outfit: Item = .peach
+    /// Something from the shop, worn as well as the accessory.
+    var extra: Item?
 }
 
 enum Item: String, Codable, CaseIterable, Identifiable {
     case books, mug, lamp, bunny, sakura, fish, shelf, kitten, flowers
     case nightstand, seat, cabinet, bookcase
     case peach, mint, blue, kimono, sailor, indigo, honey, berry
+    // Added in 1.6.0.
+    case globe, moon, strawberry, night, cloud, ears, headphones, stars
+    case tulips, blossomTree, cardigan, crown
+    case melon, surfboard, stripes, straw
+    case pumpkins, toadstool, maple, beret
+    case snowglobe, twinkle, snowflake, earmuffs
+    case goldStar, trophy, moonrobe
 
     var id: String { rawValue }
-    enum Kind: String, CaseIterable { case desktop = "Desk", furniture = "Furniture", outfit = "Clothes" }
+    enum Kind: String, CaseIterable { case desktop = "Desk", furniture = "Furniture", outfit = "Clothes", extra = "Extras" }
     var kind: Kind {
         switch self {
-        case .books, .mug, .lamp, .bunny, .sakura, .fish, .shelf, .kitten, .flowers: return .desktop
-        case .nightstand, .seat, .cabinet, .bookcase: return .furniture
+        case .books, .mug, .lamp, .bunny, .sakura, .fish, .shelf, .kitten, .flowers,
+             .globe, .moon, .tulips, .melon, .pumpkins, .snowglobe, .trophy: return .desktop
+        case .nightstand, .seat, .cabinet, .bookcase, .blossomTree, .surfboard, .toadstool, .twinkle: return .furniture
+        case .ears, .headphones, .stars, .crown, .straw, .beret, .earmuffs, .goldStar: return .extra
         default: return .outfit
         }
     }
@@ -56,8 +67,94 @@ enum Item: String, Codable, CaseIterable, Identifiable {
         case .indigo: return ("Indigo yukata", 120)
         case .honey: return ("Honey hoodie", 75)
         case .berry: return ("Berry knit", 55)
+        case .globe: return ("Little globe", 160)
+        case .moon: return ("Moon lamp", 220)
+        case .strawberry: return ("Strawberry knit", 150)
+        case .night: return ("Starry hoodie", 200)
+        case .cloud: return ("Cloud pyjamas", 180)
+        case .ears: return ("Cat ears", 140)
+        case .headphones: return ("Headphones", 240)
+        case .stars: return ("Star clips", 90)
+        case .tulips: return ("Tulip pot", 160)
+        case .blossomTree: return ("Blossom tree", 280)
+        case .cardigan: return ("Petal cardigan", 200)
+        case .crown: return ("Flower crown", 160)
+        case .melon: return ("Watermelon", 160)
+        case .surfboard: return ("Surfboard", 280)
+        case .stripes: return ("Seaside stripes", 200)
+        case .straw: return ("Straw hat", 160)
+        case .pumpkins: return ("Little pumpkins", 160)
+        case .toadstool: return ("Toadstool house", 280)
+        case .maple: return ("Maple cardigan", 200)
+        case .beret: return ("Berry beret", 160)
+        case .snowglobe: return ("Snow globe", 160)
+        case .twinkle: return ("Twinkle tree", 280)
+        case .snowflake: return ("Snowflake jumper", 200)
+        case .earmuffs: return ("Fluffy earmuffs", 160)
+        case .goldStar: return ("Golden star", 0)
+        case .trophy: return ("Study trophy", 0)
+        case .moonrobe: return ("Moonlight robe", 0)
         }
     }
+    /// Streak gifts can’t be bought.
+    var gift: StreakGift? { StreakGift.all.first { $0.item == self } }
+    /// Everyone has these from the start.
+    var free: Bool { details.price == 0 && gift == nil }
+    var season: Season? { Season.allCases.first { $0.items.contains(self) } }
+    /// A set is a quarter off during its own season.
+    func price(in season: Season?) -> Int {
+        let full = details.price
+        return season != nil && season == self.season ? full * 3 / 4 : full
+    }
+}
+
+/// Four sets that stay in the shop all year. Owning a whole set adds something new to the air.
+enum Season: String, CaseIterable, Identifiable {
+    case spring = "Spring", summer = "Summer", autumn = "Autumn", winter = "Winter"
+    var id: String { rawValue }
+    var items: [Item] {
+        switch self {
+        case .spring: return [.tulips, .blossomTree, .cardigan, .crown]
+        case .summer: return [.melon, .surfboard, .stripes, .straw]
+        case .autumn: return [.pumpkins, .toadstool, .maple, .beret]
+        case .winter: return [.snowglobe, .twinkle, .snowflake, .earmuffs]
+        }
+    }
+    var drift: Drift {
+        switch self {
+        case .spring: return .butterflies
+        case .summer: return .fireflies
+        case .autumn: return .leaves
+        case .winter: return .snow
+        }
+    }
+    /// Places with most of their land south of the equator, where December is summer.
+    static let southern: Set<String> = ["AR", "AU", "BO", "BR", "BW", "CL", "FJ", "LS", "MG", "MU", "MZ", "NA", "NC", "NZ",
+                                        "PE", "PG", "PY", "SZ", "TO", "UY", "VU", "WS", "ZA", "ZM", "ZW"]
+    static func at(_ date: Date, region: String?, calendar: Calendar = .current) -> Season {
+        // Seasons change on the first of March, June, September and December.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let quarter = gregorian.component(.month, from: date) % 12 / 3
+        let north: [Season] = [.winter, .spring, .summer, .autumn]
+        return north[(quarter + (region.map(southern.contains) == true ? 2 : 0)) % 4]
+    }
+    static var now: Season { at(.now, region: Locale.current.region?.identifier) }
+}
+
+/// What floats through the room.
+enum Drift: String, Codable, CaseIterable {
+    case petals = "Petals", butterflies = "Butterflies", fireflies = "Fireflies", leaves = "Leaves", snow = "Snow"
+}
+
+/// A present for keeping up the daily goal. The best streak counts, so a break never takes one away.
+struct StreakGift: Equatable {
+    let days: Int
+    var coins = 0
+    var item: Item?
+    var name: String { item?.details.name ?? coinText(coins) }
+    static let all = [StreakGift(days: 3, coins: 60), StreakGift(days: 7, item: .goldStar), StreakGift(days: 14, coins: 150),
+                      StreakGift(days: 30, item: .trophy), StreakGift(days: 60, coins: 400), StreakGift(days: 100, item: .moonrobe)]
 }
 
 enum Slot: String, Codable, CaseIterable, Identifiable {
@@ -153,7 +250,7 @@ struct Profile: Codable {
     var look = Look()
     var place = Place.bedroom
     var balance = 120
-    var owned = Set(Item.allCases.filter { $0.details.price == 0 })
+    var owned = Set(Item.allCases.filter(\.free))
     var setup: [Slot: Item] = [.left: .books, .right: .mug]
     var subjects = [Subject(name: "Math", color: Subject.palette[0]),
                     Subject(name: "Reading", color: Subject.palette[2]),
@@ -173,6 +270,9 @@ struct Profile: Codable {
     var sharing = false
     /// Oldest first. Keeping each change means a new goal doesn’t rewrite earlier days.
     var goals: [Goal] = []
+    var drift = Drift.petals
+    /// The streak gifts already opened, by their number of days.
+    var gifts: Set<Int> = []
 
     init() { selected = subjects[0].id }
     var subject: Subject { subjects.first { $0.id == selected } ?? subjects[0] }
@@ -183,9 +283,10 @@ struct Profile: Codable {
             else { breakMinutes = min(240, max(1, newValue)) }
         }
     }
-    mutating func buy(_ item: Item) -> Bool {
-        guard !owned.contains(item), balance >= item.details.price else { return false }
-        balance -= item.details.price
+    mutating func buy(_ item: Item, in season: Season? = nil) -> Bool {
+        let price = item.price(in: season)
+        guard !owned.contains(item), item.gift == nil, balance >= price else { return false }
+        balance -= price
         owned.insert(item)
         return true
     }
@@ -274,6 +375,19 @@ extension Profile {
         if let last, last == today || calendar.dayAfter(last) == today { result.current = run }
         return result
     }
+    func waitingGifts(_ streak: Streak) -> [StreakGift] {
+        StreakGift.all.filter { $0.days <= streak.best && !gifts.contains($0.days) }
+    }
+    mutating func open(_ gift: StreakGift, streak: Streak) -> Bool {
+        guard waitingGifts(streak).contains(gift) else { return false }
+        gifts.insert(gift.days)
+        balance += gift.coins
+        if let item = gift.item { owned.insert(item) }
+        return true
+    }
+    func hasSet(_ season: Season) -> Bool { owned.isSuperset(of: season.items) }
+    /// Petals are free. The others come with a finished set.
+    var drifts: [Drift] { [.petals] + Season.allCases.filter(hasSet).map(\.drift) }
     /// Call before the entry joins the history.
     private func goalMet(by entry: Entry, calendar: Calendar) -> Int? {
         guard !goals.isEmpty, let first = entry.spans.map(\.start).min(), let last = entry.spans.map(\.end).max() else { return nil }
@@ -347,6 +461,8 @@ extension Profile {
         try c.read(.savedSeconds, into: &savedSeconds)
         try c.read(.sharing, into: &sharing)
         try c.read(.goals, into: &goals)
+        try c.read(.drift, into: &drift)
+        try c.read(.gifts, into: &gifts)
     }
 }
 

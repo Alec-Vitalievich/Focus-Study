@@ -6,6 +6,8 @@ build=$(mktemp -d)
 mkdir -p "$build/Payload" IPA-Output
 xcodebuild -project "$target.xcodeproj" -scheme "$target" -destination 'generic/platform=iOS' -configuration Release -derivedDataPath "$build/Derived" CODE_SIGNING_ALLOWED=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) COMMUNITY_IPA' build
 cp -R "$build/Derived/Build/Products/Release-iphoneos/$target.app" "$build/Payload/"
+# Screen Time isn’t in this build, so leave its extension out. Each extension takes an app slot on a free Apple ID.
+rm -rf "$build/Payload/$target.app/PlugIns/PetalMonitor.appex"
 (cd "$build" && zip -qry "$target.ipa" Payload)
 mv "$build/$target.ipa" IPA-Output/
 echo "IPA-Output/$target.ipa"

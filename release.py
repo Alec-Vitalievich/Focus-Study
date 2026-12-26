@@ -68,8 +68,9 @@ def inspect_ipa(app, path):
             return pl
         pl = check(root, app.bundle)
         if app.target == "PetalStudy":
-            ext = check(root+"PlugIns/PetalMonitor.appex/", app.bundle+".Monitor")
-            require(all(ext[k] == pl[k] for k in ["CFBundleVersion","CFBundleShortVersionString"]), "Monitor version mismatch.")
+            ext = check(root+"PlugIns/PetalTimer.appex/", app.bundle+".Timer")
+            require(not any("PetalMonitor" in n for n in names), "The Screen Time extension should be left out.")
+            require(all(ext[k] == pl[k] for k in ["CFBundleVersion","CFBundleShortVersionString"]), "Timer version mismatch.")
     version = pl["CFBundleShortVersionString"]
     return dict(version=version, buildVersion=str(pl["CFBundleVersion"]), size=path.stat().st_size,
                 sha256=digest(path), minOSVersion=pl.get("MinimumOSVersion","17.0"),
@@ -106,8 +107,9 @@ def metadata():
     numbers(version)
     require(build.isdigit() and int(build)>0, "Use a positive integer build number.")
     if APP.target == "PetalStudy":
-        monitor = plistlib.loads((ROOT/"Monitor/Info.plist").read_bytes())
-        require(all(monitor[k] == pl[k] for k in ("CFBundleVersion","CFBundleShortVersionString")), "Update both Info.plist files together.")
+        for part in ("Monitor","Timer"):
+            other = plistlib.loads((ROOT/part/"Info.plist").read_bytes())
+            require(all(other[k] == pl[k] for k in ("CFBundleVersion","CFBundleShortVersionString")), "Update all three Info.plist files together.")
     return version,build
 
 def main():

@@ -68,6 +68,15 @@ struct Wardrobe: View {
                 choices("Style", Look.hairstyles, \.hair)
             case 2:
                 choices("Accessories", Look.accessories, \.accessory)
+                let extras = Item.allCases.filter { $0.kind == .extra && studio.data.owned.contains($0) }
+                if !extras.isEmpty {
+                    Text("From the shop")
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
+                        extra(nil)
+                        ForEach(extras) { extra($0) }
+                    }
+                }
+                Hint(extras.isEmpty ? "Find hats, ears and headphones in the shop." : "These go with glasses. They take the place of the blossom and the bow.")
             default:
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
                     ForEach(Item.allCases.filter { $0.kind == .outfit && studio.data.owned.contains($0) }) { item in
@@ -98,6 +107,16 @@ struct Wardrobe: View {
         var sample = look
         sample.outfit = item
         return sample
+    }
+    func extra(_ item: Item?) -> some View {
+        var sample = look
+        sample.extra = item
+        return Button { look.extra = item } label: {
+            VStack {
+                Avatar(look: sample).frame(width: 76).portrait()
+                Text(item?.details.name ?? "None").font(.round(13)).minimumScaleFactor(0.7).lineLimit(1)
+            }.frame(maxWidth: .infinity).padding(.vertical, 9).tile(item == look.extra)
+        }.accessibilityAddTraits(item == look.extra ? .isSelected : [])
     }
     func sample(_ kp: WritableKeyPath<Look, Int>, _ value: Int) -> Look {
         var sample = look
@@ -201,6 +220,8 @@ struct Shop: View {
     var purchasingOnly = false
     @State private var selected: Item?
     @State private var placeItem: Item?
+    @State private var sets = false
+    private let season = Season.now
     var body: some View {
         Page(title: "Town shop", icon: "Shop") {
             HStack {
@@ -208,38 +229,34 @@ struct Shop: View {
                 Spacer()
                 Text(Edition.community ? "2 coins/min" : "2 coins/min  ·  3 with block").font(.round(14)).foregroundStyle(Color.malt)
             }
-            PickerBar(labels: Item.Kind.allCases.map(\.rawValue), index: $tab)
-            LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
-                ForEach(stock) { item in
-                    let owned = studio.data.owned.contains(item)
-                    Button {
-                        if owned { use(item) } else { selected = item }
-                    } label: {
-                        VStack(spacing: 6) {
-                            if item.kind == .outfit {
-                                Avatar(look: wearing(item)).frame(width: 110).frame(height: 118).portrait()
-                            } else { Sticker(item.id, 118) }
-                            Text(item.details.name).font(.round(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
-                            Group {
-                                if owned {
-                                    let used = studio.data.setup.values.contains(item) || studio.data.look.outfit == item
-                                    Label { Text(used ? "In use" : "Owned") } icon: {
-                                        Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-                                    }.font(.round(14)).foregroundStyle(Color.sea)
-                                } else { CoinCount(amount: item.details.price, size: 15) }
-                            }.frame(height: 25)
-                        }.padding(.vertical, 12).frame(maxWidth: .infinity).tile()
-                    }.disabled(owned && purchasingOnly).accessibilityIdentifier("item-" + item.id)
+            Button { sets.toggle() } label: {
+                HStack(spacing: 10) {
+                    if sets { Image(systemName: "chevron.left").font(.round(15, .heavy)).frame(height: 46) }
+                    else { Sticker(season.items[0].id, 46) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(sets ? "Back to the shop" : "Seasonal sets").font(.round(17, .heavy))
+                        if !sets { Text("\(season.rawValue) is 25% off").font(.round(14)).foregroundStyle(Color.rose) }
+                    }
+                    Spacer()
+                    if !sets { Image(systemName: "chevron.right").font(.round(14, .heavy)).foregroundStyle(Color.malt) }
+                }.padding(.horizontal, 14).padding(.vertical, 8).tile()
+            }.accessibilityIdentifier("sets")
+            if sets {
+                ForEach([season] + Season.allCases.filter { $0 != season }) { set($0) }
+            } else {
+                PickerBar(labels: Item.Kind.allCases.map(\.rawValue), index: $tab)
+                LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
+                    ForEach(stock) { article($0, 118) }
                 }
             }
         }
         .alert(item: $selected) { item in
-            let price = item.details.price
+            let price = item.price(in: season)
             guard studio.data.balance >= price else {
                 return Alert(title: Text("Keep studying"), message: Text("Earn \(price - studio.data.balance) more \(price - studio.data.balance == 1 ? "coin" : "coins") for \(item.details.name)."), dismissButton: .default(Text("OK")))
             }
             return Alert(title: Text("Buy \(item.details.name)?"), message: Text("Spend \(price) coins and keep this item."), primaryButton: .default(Text("Buy")) {
-                if studio.data.buy(item) {
+                if studio.data.buy(item, in: season) {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     if !purchasingOnly { use(item) }
                 }
@@ -249,6 +266,8 @@ struct Shop: View {
             if let item = placeItem {
                 if item.kind == .outfit {
                     Button("Wear now") { studio.data.look.outfit = item; dismiss() }
+                } else if item.kind == .extra {
+                    Button("Wear now") { studio.data.look.extra = item; dismiss() }
                 } else {
                     ForEach(Slot.allCases.filter { $0.kind == item.kind }) { slot in
                         Button("Place in My Room · \(slot.rawValue)") {
@@ -263,12 +282,60 @@ struct Shop: View {
         }
     }
     var stock: [Item] {
-        Item.allCases.filter { $0.kind == Item.Kind.allCases[tab] }.sorted { $0.details.price > 0 && $1.details.price == 0 }
+        Item.allCases.filter { $0.kind == Item.Kind.allCases[tab] && $0.season == nil && ($0.gift == nil || studio.data.owned.contains($0)) }.sorted { $0.details.price > 0 && $1.details.price == 0 }
     }
     func wearing(_ item: Item) -> Look {
         var look = studio.data.look
-        look.outfit = item
+        if item.kind == .extra { look.extra = item } else { look.outfit = item }
         return look
+    }
+    private func article(_ item: Item, _ size: CGFloat) -> some View {
+        let owned = studio.data.owned.contains(item)
+        let price = item.price(in: season)
+        return Button {
+            if owned { use(item) } else { selected = item }
+        } label: {
+            VStack(spacing: 6) {
+                if item.kind == .outfit || item.kind == .extra {
+                    Avatar(look: wearing(item)).frame(width: size * 0.93).frame(height: size).portrait()
+                } else { Sticker(item.id, size) }
+                Text(item.details.name).font(.round(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                Group {
+                    if owned {
+                        let used = studio.data.setup.values.contains(item) || studio.data.look.outfit == item || studio.data.look.extra == item
+                        Label { Text(used ? "In use" : "Owned") } icon: {
+                            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                        }.font(.round(14)).foregroundStyle(Color.sea)
+                    } else {
+                        HStack(spacing: 6) {
+                            CoinCount(amount: price, size: 15)
+                            if price < item.details.price {
+                                Text("\(item.details.price)").font(.round(13)).strikethrough().foregroundStyle(Color.malt).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }.frame(height: 25)
+            }.padding(.vertical, 12).padding(.horizontal, 6).frame(maxWidth: .infinity).tile()
+        }.disabled(owned && purchasingOnly).accessibilityIdentifier("item-" + item.id)
+    }
+    private func set(_ group: Season) -> some View {
+        let count = group.items.filter(studio.data.owned.contains).count
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(group.rawValue).font(.round(20, .heavy))
+                if group == season { Text("25% off").font(.round(13, .heavy)).foregroundStyle(Color.rose) }
+                Spacer()
+                Text("\(count) of 4").font(.round(15)).foregroundStyle(Color.malt)
+            }
+            LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
+                ForEach(group.items) { article($0, 92) }
+            }
+            if count == 4 {
+                Label("\(group.drift.rawValue) unlocked. Choose them in Settings.", systemImage: "checkmark.circle.fill").font(.round(15)).foregroundStyle(Color.sea)
+            } else {
+                Hint("Own all four to have \(group.drift.rawValue.lowercased()) float through your room.")
+            }
+        }.padding(.top, 6)
     }
     func use(_ item: Item) { placeItem = item }
 }

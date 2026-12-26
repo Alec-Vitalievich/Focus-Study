@@ -63,6 +63,7 @@ struct Journal: View {
                 }
             }.padding(19).tile()
             GoalCard()
+            GiftCard()
             Text("By subject").font(.round(21,.heavy))
             if summary.total == 0 {
                 Hint("No study time in this \(month ? "month" : "week"). Finish a focus session to fill in your chart.")
@@ -125,6 +126,50 @@ struct Journal: View {
                 }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))\(done ? ", goal met" : "")").accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+}
+
+/// Presents for the best streak so far. Opened ones stay on the list with a tick.
+private struct GiftCard: View {
+    @EnvironmentObject var studio: Studio
+    var body: some View {
+        let streak = studio.data.streak(at: .now)
+        let waiting = studio.data.waitingGifts(streak)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Streak gifts").font(.round(21, .heavy))
+            Hint(studio.data.goals.isEmpty ? "Set a daily goal and meet it on days in a row to earn these." : "Meet your daily goal on days in a row. Your best streak counts, so a day off never takes a gift away.")
+            ForEach(StreakGift.all, id: \.days) { gift in
+                HStack(spacing: 12) {
+                    picture(gift).frame(width: 46, height: 46)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(gift.name)
+                        Text("\(gift.days) days in a row").font(.round(14)).foregroundStyle(Color.malt)
+                    }
+                    Spacer()
+                    if studio.data.gifts.contains(gift.days) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.sea).accessibilityLabel("Opened")
+                    } else if waiting.contains(gift) {
+                        Button("Open") {
+                            if studio.data.open(gift, streak: streak) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+                        }.font(.round(15, .heavy)).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 36)
+                            .background(Color.roseFill, in: Capsule()).frame(minHeight: 44)
+                            .accessibilityLabel("Open \(gift.name)").accessibilityIdentifier("gift-\(gift.days)")
+                    } else {
+                        Image(systemName: "lock.fill").foregroundStyle(Color.malt.opacity(0.6)).accessibilityLabel("Not earned yet")
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
+    }
+    @ViewBuilder private func picture(_ gift: StreakGift) -> some View {
+        if let item = gift.item {
+            if item.kind == .desktop { Sticker(item.id, 44) } else { Avatar(look: wearing(item)).frame(width: 44) }
+        } else { Sticker("coin", 38) }
+    }
+    private func wearing(_ item: Item) -> Look {
+        var look = studio.data.look
+        if item.kind == .extra { look.extra = item } else { look.outfit = item }
+        return look
     }
 }
 

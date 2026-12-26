@@ -22,7 +22,7 @@ func checkSaves() throws {
     precondition(recent.goals == [Goal(from: Date(timeIntervalSinceReferenceDate: 800020800), minutes: 30),
                                   Goal(from: Date(timeIntervalSinceReferenceDate: 800193600), minutes: 0)] && recent.usable)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 21)
+    precondition(Mirror(reflecting: p).children.count == 23)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -105,6 +105,47 @@ func checkLook() throws {
     }
     let unknown = try JSONDecoder().decode(AppLook.self, from: Data(#"{"theme":"Neon","text":"Book","custom":-4}"#.utf8))
     precondition(unknown.theme == .original && unknown.text == .book && unknown.custom == nil && unknown.size == .standard)
+}
+
+func checkShop() throws {
+    // Every item has a place in the shop: free, for sale, in one seasonal set, or a gift.
+    precondition(Set(Item.allCases.filter(\.free)) == [.books, .mug, .peach, .mint, .blue])
+    let sets = Season.allCases.flatMap(\.items)
+    precondition(Set(sets).count == 16 && sets.allSatisfy { $0.gift == nil && !$0.free })
+    for season in Season.allCases { precondition(Set(season.items.map(\.kind)).count == 4 && season.items.allSatisfy { $0.season == season }) }
+    precondition(Set(Season.allCases.map(\.drift)).count == 4 && !Season.allCases.map(\.drift).contains(.petals))
+
+    let cal = Calendar(identifier: .gregorian)
+    func season(_ month: Int, _ region: String?) -> Season {
+        Season.at(cal.date(from: DateComponents(year: 2026, month: month, day: 15))!, region: region, calendar: cal)
+    }
+    precondition((1...12).map { season($0, "GB") } == [.winter, .winter, .spring, .spring, .spring, .summer, .summer, .summer, .autumn, .autumn, .autumn, .winter])
+    precondition(season(12, "AU") == .summer && season(4, "NZ") == .autumn && season(7, "ZA") == .winter && season(10, "BR") == .spring && season(1, nil) == .winter)
+    let buddhist = Season.at(cal.date(from: DateComponents(year: 2026, month: 12, day: 25))!, region: "TH", calendar: Calendar(identifier: .buddhist))
+    precondition(buddhist == .winter)
+
+    var p = Profile()
+    p.balance = 120
+    precondition(p.drifts == [.petals] && !p.buy(.melon, in: .winter) && p.balance == 120)
+    precondition(p.buy(.melon, in: .summer) && p.balance == 0 && !p.buy(.melon, in: .summer))
+    p.balance = 5000
+    for item in Season.summer.items.dropFirst() { precondition(p.buy(item)) }
+    precondition(p.balance == 5000 - 640 && p.hasSet(.summer) && p.drifts == [.petals, .fireflies])
+    precondition(!p.buy(.trophy) && !p.buy(.goldStar) && !p.owned.contains(.moonrobe))
+
+    precondition(p.waitingGifts(Streak(current: 0, best: 2)).isEmpty)
+    let week = Streak(current: 1, best: 7)
+    precondition(p.waitingGifts(week).map(\.days) == [3, 7])
+    let coins = p.balance
+    precondition(p.open(StreakGift.all[0], streak: week) && !p.open(StreakGift.all[0], streak: week) && p.balance == coins + 60)
+    precondition(p.open(StreakGift.all[1], streak: week) && p.owned.contains(.goldStar) && !p.open(StreakGift.all[2], streak: week))
+    p.look.extra = .goldStar
+    p.drift = .fireflies
+    p.put(.melon, in: .left)
+    p.put(.surfboard, in: .floor)
+    let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
+    precondition(back.gifts == [3, 7] && back.drift == .fireflies && back.look == p.look && back.owned == p.owned && back.setup == p.setup)
+    precondition(back.waitingGifts(week).isEmpty)
 }
 
 func checkText() {
@@ -254,6 +295,7 @@ func checkGoals() {
 
 @main struct StudyTests {
     static func main() throws {
+        BackupTests.run()
         var p = Profile()
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -308,7 +350,8 @@ func checkGoals() {
         try checkLook()
         try checkBackup()
         checkGoals()
+        try checkShop()
         checkText()
-        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, tag, day, week, month and colour checks.")
+        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
     }
 }
