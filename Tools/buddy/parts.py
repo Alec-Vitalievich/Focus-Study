@@ -17,7 +17,7 @@ MID, DARK, EDGE, LIGHT, GLINT = (np.full(3, v, 'float32') for v in (.5, .2, .12,
 HEADS = [[(200,72),(282,72,336,120,336,196),(336,262,278,298,200,298),(122,298,64,262,64,196),(64,120,118,72,200,72)],
          [(200,72),(290,68,344,118,338,190),(330,250,256,302,200,302),(144,302,70,250,62,190),(56,118,110,68,200,72)],
          [(200,72),(290,70,334,104,336,176),(342,254,310,296,200,298),(90,296,58,254,64,176),(66,104,110,70,200,72)]]
-EYES = ((-1,136,206),(1,264,206))
+EYES = ((-1,126,206),(1,274,206))
 PARTS = {}
 
 def part(name, *args):
@@ -46,207 +46,258 @@ def head(s, face):
 
 @part('blush')
 def blush(s):
+    s.clip = np.minimum.reduce([s.shape(p) for p in HEADS])
     for k in (-1, 1):
-        s.glow(200+k*138, 218, 24, 32, 0xEE7F88, .4)
-        s.glow(200+k*74, 254, 92, 54, 0xEE7F88, .74); s.glow(200+k*80, 258, 48, 28, 0xE9707C, .45)
-        s.strokes([[(200+k*(72+i*7),250),(200+k*(69+i*7),262)] for i in range(3)], 0xD9606E, 1.3, .6, .5)
-    s.glow(200, 240, 74, 40, 0xEE7F88, .55)
+        s.glow(200+k*80, 259, 104, 58, 0xEC6E7C, .68, -k*.12); s.glow(200+k*86, 262, 60, 32, 0xE75E70, .45)
+    s.glow(200, 236, 84, 44, 0xEC6E7C, .58); s.clip = None
 @part('freckles')
 def freckles(s):
-    r = np.random.default_rng(5); spot = rgb(0xA5563F)
+    r = np.random.default_rng(5); spot = rgb(0x9C4A3A)
     for k in (-1, 1):
-        for _ in range(8): s.lay(spot, s.shape(ellipse(200+k*(74+r.normal(0,17)), 257+r.normal(0,7), 2.6, 2.3))*.62)
-    for _ in range(7): s.lay(spot, s.shape(ellipse(200+r.normal(0,15), 236+r.normal(0,3.5), 2.4, 2.2))*.56)
+        for _ in range(9): s.lay(spot, s.shape(ellipse(200+k*(82+r.normal(0,19)), 263+r.normal(0,8), 2.5, 2.3))*.66)
+    for _ in range(6): s.lay(spot, s.shape(ellipse(200+r.normal(0,16), 229+r.normal(0,4), 2.4, 2.2))*.6)
 @many('brows', ['soft','worried','straight'])
 def brows(s, kind):
     for k, cx, cy in EYES:
-        out, mid, inn = {'soft': (-58,-68,-59), 'worried': (-52,-62,-68), 'straight': (-60,-62,-61)}[kind]
-        s.strokes([[(cx+k*24,cy+out),(cx+k*4,cy+mid,cx-k*16,cy+inn)]], INK, 2.2, .5, .7)
+        out, mid, inn = {'soft': (-50,-59,-56), 'worried': (-46,-56,-62), 'straight': (-58,-57,-49)}[kind]
+        s.strokes([[(cx+k*4,cy+out),(cx-k*12,cy+mid,cx-k*30,cy+inn)]], INK, 1.9, .4, .85, taper=(.4,.4))
 @many('mouth', ['pout','smile','open','chew','grin','cat'])
 def mouth(s, kind):
-    s.strokes([[(194,245),(200,236,206,245)]], LINE, 2.0, .35, .9, jitter=.2)
-    pen = lambda q: s.strokes([q], LINE, 2.6, .25, .95, jitter=.2)
-    if kind == 'pout': pen([(192,267),(200,260,208,267)])
-    elif kind == 'smile': pen([(188,261),(200,272,212,261)])
-    elif kind == 'cat': pen([(187,262),(193,271,200,263)]); pen([(200,263),(207,271,213,262)])
-    elif kind == 'open': o = ellipse(200, 267, 17, 15); s.wash(s.shape(o), 0x8E3B3A, wob=.4); s.outline(o, LINE, 1.5, 1)
+    s.strokes([[(195,240),(195.5,231,200,231),(204.5,231,205,240)]], LINE, 1.8, .3, .9, (.1,.1), .15)
+    pen = lambda q: s.strokes([q], 0x5A2A22, 2.9, .2, .97, (.25,.25), .15)
+    if kind == 'pout': pen([(193.5,268),(196,261.5,200,261.5),(204,261.5,206.5,268)])
+    elif kind == 'smile': pen([(190,261),(200,270,210,261)])
+    elif kind == 'cat': pen([(189,261),(194,269,200,262)]); pen([(200,262),(206,269,211,261)])
+    elif kind == 'open': o = ellipse(200, 266, 13, 12); s.wash(s.shape(o), 0x7E2F30, wob=.3); s.outline(o, 0x5A2A22, 1.5, 1)
     elif kind == 'grin':
-        o = [(186,260),(200,264,214,260),(212,280,200,280),(188,280,186,260)]; s.wash(s.shape(o), 0x8E3B3A, wob=.3); s.clip = s.shape(o)
-        s.lay(rgb(0xE58A8C), s.shape(ellipse(200,281,16,10))); s.clip = None; s.outline(o, LINE, 1.7, 1)
+        o = [(188,260),(200,264,212,260),(210,278,200,278),(190,278,188,260)]; s.wash(s.shape(o), 0x7E2F30, wob=.3); s.clip = s.shape(o)
+        s.lay(rgb(0xE58A8C), s.shape(ellipse(200,279,14,9))); s.clip = None; s.outline(o, 0x5A2A22, 1.6, 1)
     else: pen([(191,265),(196,260,200,265),(204,270,209,264)]); s.glow(152, 268, 40, 26, 0xE9707C, .3)
 
-# Pupils sit together, towards the nose. The other directions are for eyes that look around.
-GAZE = {'together': None, 'left': (-10,2), 'right': (10,2), 'down': (0,10), 'ahead': (0,1)}
+# Big almond eyes that slope towards the nose. The iris is a dark crayon scribble that touches the inner corner.
+# The pupils sit together there. The other directions are for eyes that look elsewhere.
+GAZE = {'together': (14,-3), 'left': None, 'right': None, 'down': (4,8), 'ahead': (0,-1)}
 OPEN = ('sparkly','lashes','dot','inky','sleepy')
-SIZE = {'dot': (58,54,38,42), 'inky': (76,64,53,58), 'sleepy': (74,60,51,55)}
-def eye_at(k, cx, cy, style, gaze):
-    w, h, iw, ih = SIZE.get(style, (76,66,53,58)); g = GAZE[gaze]
-    gx, gy = g if g else (-k*(w-iw)*.52, 2.5)
-    return w, h, iw, ih, cx+gx, cy+gy, .13*k
+def almond(k, cx, cy, f=1, grow=0):
+    """The left eye, or its mirror image."""
+    a, g = -k*f, 1+grow/40; P = lambda *v: tuple((cx+a*n*g if i % 2 == 0 else cy+n*f*g) for i, n in enumerate(v))
+    return [P(-43,1), P(-43,-23,-26,-36,-5,-36), P(16,-36,35,-14,43,11), P(41,27,22,35,2,35), P(-24,35,-43,22,-43,1)]
+def scale(style): return .72 if style == 'dot' else 1
+def iris_at(k, cx, cy, style, gaze):
+    f = scale(style); x, y = GAZE[gaze] or (0, -1)
+    if gaze in ('left', 'right'): return cx+(-14 if gaze == 'left' else 14)*f, cy-f, -k*.2, f
+    return cx-k*x*f, cy+y*f, -k*(.42 if gaze == 'together' else .2), f
 @many('white', OPEN)
 def white(s, style):
     for k, cx, cy in EYES:
-        w, h, *_ , turn = eye_at(k, cx, cy, style, 'ahead'); m = s.shape(ellipse(cx, cy, w, h, turn)); s.lay(rgb(0xFFFDF8), m); s.clip = m
-        s.glow(cx, cy-h*.52, w*1.1, 26, 0xB9A5A0, .35); s.clip = None
+        q = almond(k, cx, cy, scale(style)); m = s.shape(q); s.lay(rgb(0xFFFDF8), m); s.clip = m
+        s.glow(cx, cy-34, 90, 26, 0xC2B0A8, .35); s.clip = None
 @many('iris', [f'{a}-{b}' for a in OPEN for b in GAZE])
 def iris(s, kind):
-    style, gaze = kind.split('-')
+    style, gaze = kind.split('-'); r = s.rng
     for k, cx, cy in EYES:
-        w, h, iw, ih, ix, iy, turn = eye_at(k, cx, cy, style, gaze); s.clip = s.shape(ellipse(cx, cy, w, h, turn))
-        oval = s.shape(ellipse(ix, iy, iw, ih, turn*2)); s.wash(oval, .42, wet=.25, grain=.4, edge=.45, wob=.6)
-        s.clip = s.clip*s.wobble(oval, .6)
-        s.strokes([[(ix+np.cos(a)*7,iy+np.sin(a)*8),(ix+np.cos(a)*iw*.46,iy+np.sin(a)*ih*.46)] for a in np.linspace(.2,2.94,19)], .74, 2.6, .55, .75)
-        s.glow(ix, iy-ih*.42, iw, ih*.6, .06, .85)
-        s.lay(rgb(.02), s.wobble(s.shape(ellipse(ix, iy-2, iw*.54, ih*.56)), 1)*.94)
-        if style == 'inky':
-            r = s.rng; s.lay(rgb(.04), oval*.8)
-            s.strokes([[(ix+r.uniform(-.5,.5)*iw,iy-ih*.5),(ix+r.uniform(-.5,.5)*iw,iy,ix+r.uniform(-.5,.5)*iw,iy+ih*.5)] for _ in range(30)], .3, 1.6, .75, .6)
+        ix, iy, turn, f = iris_at(k, cx, cy, style, gaze); w, h = 57*f, 64*f; o = ellipse(ix, iy, w, h, turn)
+        eye = s.shape(almond(k, cx, cy, f, -1.2)); m = s.wobble(s.shape(o), .7); p = s.p
+        # A crayon edge: rough where the paper shows through.
+        soft = cv2.GaussianBlur(m, (0,0), 1.1*p.s); m = np.clip((soft-.5+(p.tooth-.5)*.55)*6+.5, 0, 1); s.clip = eye
+        s.lay(rgb(.25), m*.98); s.clip = eye*m
+        def scribble(n, v, width, rough, alpha):
+            lines = []
+            for _ in range(n):
+                a = r.uniform(-.5,.5)*w; b = r.uniform(-.5,.5)*h; d = r.uniform(.25,.6)*h
+                lines.append([(ix+a-k*3,iy+b-d*.5),(ix+a+r.uniform(-5,5),iy+b,ix+a+k*3,iy+b+d*.5)])
+            s.strokes(lines, v, width, rough, alpha)
+        scribble(46, .48, 1.7, .7, .7); scribble(60, .10, 2.4, .5, .75); s.glow(ix, iy-h*.36, w*1.1, h*.6, .05, .7)
+        if style == 'lashes': s.glow(ix-k*4, iy+h*.3, w*.8, h*.36, .62, .5)
         s.clip = None
+def lash(s, a, d, length, width, curl):
+    """One lash: thick at the lid, curved, and pointed."""
+    d = np.array(d)/np.hypot(*d); n = np.array((-d[1], d[0])); a = np.array(a)-d*1.5; tip = a+d*length+n*curl; mid = a+d*length*.55-n*curl*.25
+    q = [tuple(a+n*width/2), (*(mid+n*width*.36), *tip), (*(mid-n*width*.36), *(a-n*width/2)), tuple(a+n*width/2)]
+    m = s.shape(q); s.lay(rgb(INK), m*(.80+.2*np.clip((s.p.tooth-.2)*5, 0, 1)))
 @many('lids', [f'{a}-{b}' for a in OPEN for b in GAZE]+['happy','closed'])
 def lids(s, kind):
     for k, cx, cy in EYES:
         if kind in ('happy', 'closed'):
-            up = kind == 'happy'
-            q = [(cx-31,cy+(12 if up else 2)),(cx,cy+(-30 if up else 30),cx+31,cy+(12 if up else 2))]
-            for w in (4.8, 3.2): s.strokes([q], INK, w, .25, .95, taper=(.3,.3))
-            for x, dx in ((30,12),(21,9),(9,4)):
-                y = cy+(12-21*(1-(x/31)**2) if up else 2+14*(1-(x/31)**2))
-                a = (cx+k*x, y); s.strokes([[a,(a[0]+k*dx, y+(-10 if up else 10))]], INK, 2.8, .25, .95, taper=(0,.8))
+            up = kind == 'happy'; c = lambda t: np.array((cx+k*(74*t-37), cy+(10-34*(1-(2*t-1)**2) if up else 2+20*(1-(2*t-1)**2))))
+            arc = np.array([c(t) for t in np.linspace(0,1,40)])
+            for w in (4.8, 3.2): s.strokes([arc], INK, w, .25, .95, taper=(.3,.3))
+            for t in (.6,.75,.88,.99): lash(s, c(t), (k*(t-.35)*1.5, -1 if up else 1), 15, 4.6, k*(3 if up else -3))
             continue
-        style, gaze = kind.split('-'); w, h, iw, ih, ix, iy, turn = eye_at(k, cx, cy, style, gaze); small = style == 'dot'; pale = rgb(0xFFFDF6)
-        if style != 'inky':
-            s.lay(pale, s.shape(ellipse(ix-9, iy-12, *((8,9) if small else (11.5,13)))))
-            if not small: s.lay(pale, s.shape(ellipse(ix+9, iy+11, 5, 5.6))*.85)
+        style, gaze = kind.split('-'); f = scale(style); ix, iy, turn, _ = iris_at(k, cx, cy, style, gaze); pale = rgb(0xFFFDF6)
+        q = almond(k, cx, cy, f); edge = points(q, 1.5); n = len(edge); mid = np.array((cx, cy)); eye = s.shape(almond(k, cx, cy, f, -1.5)); s.clip = eye
         if style == 'sparkly':
-            for x, y, r_ in ((9,-6,5.6),(-7,10,4.4)):
-                s.lay(pale, s.shape([(ix+x+np.cos(a)*(r_ if i % 2 == 0 else r_*.42), iy+y+np.sin(a)*(r_ if i % 2 == 0 else r_*.42)) for i, a in enumerate(np.linspace(-np.pi/2, 1.5*np.pi, 11))])*.95)
-        f = w/76; edge = ellipse(cx, cy, w, h, turn); s.outline(edge, INK, 1.4, 1, .45)
-        P = lambda x, y: (cx+k*(x*np.cos(.13)-y*np.sin(.13)*0+0), cy+y-x*.13*.9)
+            for x, y, r_ in ((9,-10,7.2),(-10,12,6.4)):
+                s.lay(pale, s.shape([(ix-k*x+np.cos(a)*(r_ if i % 2 == 0 else r_*.34), iy+y+np.sin(a)*(r_ if i % 2 == 0 else r_*.34)) for i, a in enumerate(np.linspace(-np.pi/2+.12, 1.5*np.pi+.12, 9))])*.96)
+            for x, y, d in ((-8,-15,3),(16,4,3.2),(1,0,1.8),(4,19,1.8),(-17,-2,1.8),(-2,-24,1.6)): s.lay(pale, s.shape(ellipse(ix-k*x, iy+y, d, d))*.92)
+        elif style in ('lashes','dot','sleepy'): s.lay(pale, s.shape(ellipse(ix+5*f, iy-11*f, 8*f, 9.5*f)))
+        s.clip = None
+        s.outline(q, INK, 1.5, 1, .35, alpha=.85)
+        # The lid is heaviest above the outer half.
+        at = lambda t: edge[int(np.clip(t, 0, 1)*(n-1))]
+        lid = np.concatenate([edge[int(.955*n):], edge[:int(.46*n)]])
         if style == 'sleepy':
-            q = [P(-38,-2),(*P(-30,-34),*P(0,-34)),(*P(32,-34),*P(40,-2)),(*P(0,-14),*P(-38,-2))]
-            s.lay(pale*0+rgb(0xE9B9A2), s.shape(q)*0); s.clip = s.shape(edge); s.lay(rgb(0x7A4A3C), s.shape([(cx-60,cy-60),(cx+60,cy-60),(cx+60,cy-9),(cx,cy-15,cx-60,cy-9),(cx-60,cy-60)])*.38); s.clip = None
-            s.strokes([[P(-37,-8),(*P(0,-16),*P(39,-8))]], INK, 4.6, .25, .95, taper=(.3,.1), jitter=.3)
+            s.clip = eye; s.lay(rgb(0x6B3F35), s.shape([(cx-60,cy-60),(cx+60,cy-60),(cx+60,cy-3),(cx,cy-13,cx-60,cy-3),(cx-60,cy-60)])*.5); s.clip = None
+            lid = np.array([(cx+k*(43-86*t), cy-3-14*np.sin(t*2.6)+t*t*12) for t in np.linspace(0,1,50)]); s.strokes([lid], INK, 5.4, .2, .97, (.25,.5), .2)
         else:
-            lid = [P(-37*f,2),(*P(-30*f,-32*f),*P(2,-34*f)),(*P(32*f,-34*f),*P(39*f,-4))]
-            for t in ((3.6,) if small else (5.4,3.6)): s.strokes([lid], INK, t, .25, .95, taper=(.5,.12), jitter=.3)
-        lashes = [(6,-33,5,-15,3.0),(19,-29,11,-17,3.5),(29,-21,17,-15,3.8),(37,-10,19,-9,3.7),(39,1,15,1,3.0)]
-        if style in ('sparkly','sleepy'): lashes = [(x,y,dx*.82,dy*.82,t*.92) for x,y,dx,dy,t in lashes[1:4]]
-        if style == 'inky': lashes = lashes[:4]
-        if small: lashes = [(24,-18,9,-7,2.6),(29,-8,10,-3,2.4)]
-        for x, y, dx, dy, t in lashes:
-            a, b = P(x,y), P(x+dx,y+dy); s.strokes([[a,(a[0]+(b[0]-a[0])*.75,a[1]+(b[1]-a[1])*.25,*b)]], INK, t, .22, .97, taper=(0,.9), jitter=.2)
-        if not small:
-            for x, y, dx, dy in [(-16,30,-3,7),(-3,33,-1,10),(11,32,3,10),(24,26,7,8)]:
-                a, b = (cx+k*x, cy+y), (cx+k*(x+dx), cy+y+dy); s.strokes([[a,b]], INK, 2.2, .35, .85, taper=(0,.8), jitter=.2)
+            for w in (5.6*f, 3.6*f): s.strokes([lid], INK, w, .2, .97, (.22,.75), .25)
+        def out(p): v = np.array(p)-mid; return v/np.hypot(*v)
+        upper = ((-.035,.0,16,5.2),(.02,.05,20,5.8),(.075,.1,21,6.0),(.13,.12,20,5.8),(.19,.1,17,5.2)) if style != 'dot' else ((.03,.05,11,4),(.10,.1,11,4))
+        if style == 'inky': upper = upper[1:]
+        if style == 'sleepy':
+            for t, L in ((.02,17),(.13,18),(.26,16)): p = lid[int(t*49)]; lash(s, p, (k*(1-t*1.6), -.45-t), L, 5.4, -k*5)
+        else:
+            for t, lean, L, w in upper: p = at(t % 1); v = out(p); lash(s, p, (v[0]+k*lean, v[1]-.12), L, w, -k*5)
+        for i, t in enumerate(np.linspace(.62, .90, 7 if style in ('sparkly','lashes') else 5)):
+            if style == 'dot': break
+            p = at(t); v = out(p); L = 8+7*np.sin((t-.55)/.4*np.pi*.72); lash(s, p, (v[0], v[1]), L, 3.3, k*2.4)
 
 # ---------- hair
 
-def strands(a, b, n, rng, spread=2.2):
-    A, B = points(a), points(b); m = 48
+def strands(a, b, n, rng, span=(0,1), short=.55):
+    """Lines that flow from one guide to the other, so they follow the shape of the hair."""
+    A, B = points(a), points(b); m = 64
     A = A[np.linspace(0,len(A)-1,m).astype(int)]; B = B[np.linspace(0,len(B)-1,m).astype(int)]; out = []
     for i in range(n):
-        t = (i+rng.uniform(-.4,.4))/max(1,n-1); u0, u1 = sorted((rng.uniform(0,.45), rng.uniform(.6,1.02)))
-        q = lerp(A, B, np.clip(t,0,1)); q = q[int(u0*(m-1)):max(int(u0*(m-1))+6, int(min(1,u1)*(m-1))+1)]
-        out.append(q+rng.normal(0, spread*.25, 2))
+        t = np.clip((i+rng.uniform(-.5,.5))/max(1,n-1), 0, 1); L = rng.uniform(short, 1)*(span[1]-span[0]); u0 = span[0]+rng.uniform(0, span[1]-span[0]-L*.96)
+        t = np.clip(t+np.linspace(0, rng.normal(0,.03), m)[:, None], 0, 1); q = lerp(A, B, t); a0, a1 = int(u0*(m-1)), int(min(1,u0+L)*(m-1))+1
+        out.append(q[a0:max(a0+5, a1)])
     return out
-def lock(s, outline_, guides, n=60, line=2.0, passes=1):
-    m = s.shape(outline_); s.wash(m, MID, wet=.3, grain=.42, edge=.3, wob=1.0)
-    keep = s.clip; s.clip = s.wobble(m, 1.0) if keep is None else s.wobble(m, 1.0)*keep
+def crayon(s, m, soft=1.6):
+    """Turns a clean edge into one drawn with the side of a crayon."""
+    b = cv2.GaussianBlur(s.wobble(m, 1), (0,0), soft*s.p.s); return np.clip((b-.5+(s.p.tooth-.5)*.7)*5+.5, 0, 1)
+def lock(s, outline_, guides, n=60, line=2.0, passes=1, sheen=(.22,.5)):
+    m = crayon(s, s.shape(outline_)); keep = s.clip; full = m if keep is None else m*keep
+    t = (s.p.bloom-.5)*.12+(s.p.tooth-.5)*.10; s.lay((np.full(m.shape, .42, 'float32')+t)[..., None], full); s.clip = full
     for a, b in guides:
-        s.strokes(strands(a, b, n, s.rng), DARK, 2.0, .55, .7)
-        s.strokes(strands(a, b, int(n*.75), s.rng), LIGHT, 1.5, .7, .7)
-        s.strokes(strands(a, b, int(n*.2), s.rng), GLINT, 1.5, .8, .65)
+        s.strokes(strands(a, b, int(n*1.5), s.rng), DARK*.7, 1.7, .45, .72, (.3,.3), .25)
+        s.strokes(strands(a, b, n, s.rng), MID*1.04, 1.5, .5, .75, (.3,.4), .25)
+        if sheen: s.strokes(strands(a, b, int(n*.8), s.rng, sheen, .45), LIGHT*.96, 1.6, .6, .72, (.5,.5), .25)
+        s.strokes(strands(a, b, int(n*.7), s.rng), DARK*.5, 1.1, .4, .7, (.3,.4), .25)
     s.clip = keep
-    if line: s.outline(outline_, DARK*.8, line, passes, .5)
+    if line: s.outline(outline_, DARK*.6, line*.8, passes, .6, alpha=.75)
+def tress(s, root, c1, c2, tip, w, n=6, blunt=.22, edge=True, grow=.6):
+    """A soft, curved strand of hair that swells and then narrows to its end."""
+    P = [np.array(p, float) for p in (root, c1, c2, tip)]; t = np.linspace(0,1,44)[:, None]
+    C = P[0]*(1-t)**3+3*P[1]*t*(1-t)**2+3*P[2]*t*t*(1-t)+P[3]*t**3; d = np.gradient(C, axis=0); N = np.stack([-d[:,1], d[:,0]], 1)/np.maximum(np.hypot(d[:,0], d[:,1]), 1e-6)[:, None]
+    t = t[:, 0]; h = w*(.55+.45*np.sin(np.pi*np.clip(t*.8+.15,0,1)))*(1-(1-blunt)*np.clip((t-.45)/.55,0,1)**1.7)*np.clip((1-t)*14+.15,0,1)**.5
+    q = np.concatenate([C+N*h[:, None], (C-N*h[:, None])[::-1]]); q = [tuple(p) for p in q]+[tuple(q[0])]
+    m = s.shape(q); rows = np.arange(s.px.shape[0], dtype='float32')[:, None]/s.p.s
+    y0, y1 = C[0,1], C[-1,1]; m = m*np.clip((rows-y0)/max(4,(y1-y0)*grow), 0, 1)       # It grows out of the hair behind it.
+    keep = s.clip; full = m if keep is None else m*keep; s.lay(rgb(.38), full*(.82+.18*s.p.tooth)); s.clip = np.clip(cv2.GaussianBlur(full, (0,0), .8*s.p.s)*1.7, 0, 1)
+    f = lambda o, a=0, b=44: (C+N*(h*o)[:, None])[a:b]
+    s.strokes([f(o) for o in np.linspace(-.8,.8,n)], DARK*.6, 1.4, .4, .75, (.1,.35), .2); s.strokes([f(o, 4, 40) for o in np.linspace(-.6,.6,max(2,n//2))], MID*1.12, 1.3, .55, .7, (.3,.4), .2)
+    s.clip = keep
+    if edge: s.strokes([f(-1), f(1)], DARK*.5, 1.2, .4, .8, (.5,.2), .25)
 def fly(s):
+    """Loose hairs around the head."""
     r = s.rng
     for k in (-1, 1):
-        s.strokes([[(200+k*r.uniform(4,40),37+r.normal(0,2)),(200+k*r.uniform(100,130),r.uniform(28,40),200+k*r.uniform(150,166),r.uniform(110,150))] for _ in range(4)], DARK, 1.0, .5, .7, taper=(.3,.6))
-CAP = [(200,36),(96,30,40,92,46,196),(66,160,92,132,120,112),(200,86,280,112),(308,132,334,160,354,196),(360,92,304,30,200,36)]
+        s.strokes([[(200+k*r.uniform(0,30),36+r.normal(0,1.5)),(200+k*r.uniform(108,150),r.uniform(18,34),200+k*r.uniform(150,172),r.uniform(96,160))] for _ in range(5)], DARK, .95, .5, .7, taper=(.3,.6))
+CAP = [(200,34),(92,28,38,92,46,196),(66,160,92,132,120,112),(200,86,280,112),(308,132,334,160,354,196),(362,92,308,28,200,34)]
 def cap(s):
     lock(s, CAP, [([(200,37),(70,40,48,190)],[(200,37),(190,60,190,104)]),([(200,37),(210,60,210,104)],[(200,37),(330,40,352,190)])], 110, 0)
 def wisp(s, root, mid, tip, w):
-    """A thin piece of hair that ends in a point."""
     (cx,cy),(mx,my),(tx,ty) = root, mid, tip
-    q = [(cx-w*.5,cy),(mx-w,my,tx,ty),(mx+w,my+4,cx+w*.5,cy),(cx-w*.5,cy)]
-    # It fades in at the root, so it grows out of the hair behind it.
-    rows = np.arange(s.px.shape[0], dtype='float32')[:, None]/s.p.s; fade = np.clip((rows-cy-2)/(abs(ty-cy)*.45), 0, 1)
-    m = s.shape(q); keep = s.clip; s.clip = fade*np.ones_like(m) if keep is None else fade*keep; s.wash(m, MID, wet=.3, grain=.42, edge=.25, wob=.4); s.clip = s.clip*m
-    s.strokes([[(cx+o*w*.4,cy),(mx+o*w*.8,my,tx,ty)] for o in (-.8,.1,.9)], DARK, 1.5, .5, .75); s.strokes([[(cx+o*w*.4,cy),(mx+o*w*.8,my,tx,ty)] for o in (-.35,.5)], LIGHT, 1.3, .6, .75); s.clip = keep
-    s.strokes([[(cx-w*.5,cy),(mx-w,my,tx,ty)],[(cx+w*.5,cy),(mx+w,my+4,tx,ty)]], DARK, 1.1, .55, .7, taper=(.6,.5))
+    tress(s, root, ((cx+mx*2)/3,(cy+my*2)/3), ((mx*2+tx)/3,(my*2+ty)/3), tip, w*.62, 4, .12)
+def sweep(s, k, inner, n=110):
+    """One side of a parting: hair that falls in a curve from the crown to the temple and past the ear."""
+    outer = [(200,35),(312,26,364,92,357,214)]; q = [(200,35)]+outer[1:]+[(352,218)]+inner[::-1][:0]
+    pts = points(inner, 3)[::-1]; q = outer+[(350,212)]+[tuple(p) for p in pts]+[(200,35)]
+    lock(s, mirror(k, q), [(mirror(k, inner), mirror(k, outer))], n, 0)
+    edge = points(mirror(k, inner), 2); s.strokes([edge, edge+np.array((0,1.4))], DARK*.5, 1.5, .45, .8, (.5,.2), .3)
+    r = s.rng
+    for i in range(4):                                          # A few strands leave the edge and curl back to it.
+        a = edge[int(len(edge)*(.42+i*.09))]; b = edge[-1]+np.array((-k*(2+i*4), 6+i*6)); c = (a+b)/2+np.array((-k*(5+i*1.5), 8+i*2))
+        s.strokes([[tuple(a),(*c,*b)]], DARK*.7, 1.4, .4, .8, (.3,.6), .3)
 @many('fringe', ['wispy','swept','parted','full','back','curly','crop'])
 def fringe(s, kind):
-    r = np.random.default_rng(12)
+    r = np.random.default_rng(12); fan = lambda x, x0, y0, y1, w, curl=0, **a: tress(s, (x0,y0), (x0+(x-x0)*.16,y0+(y1-y0)*.42), (x-curl*.4+(x-x0)*.02,y1-(y1-y0)*.34), (x+curl,y1), w, **a)
     if kind == 'wispy':
-        cap(s); xs = np.sort(np.concatenate([np.linspace(116,284,21)+r.normal(0,3.2,21), r.uniform(150,250,5)]))
-        for i in r.permutation(len(xs)):
-            x = xs[i]; off = (x-200)/84; y = 163+r.uniform(-15,13)+abs(off)**2*13; c = 200+(x-200)*.42
-            wisp(s, (c, 54), (x-off*4+r.normal(0,2), 104), (x+off*7+r.normal(0,4.5), y), r.uniform(3.6,6.6))
-        s.strokes([[(200+(x-200)*.45,70),(x,112),(x+(x-200)*.10+r.normal(0,6),160+r.uniform(-6,22))][:1]+[(x,108,x+(x-200)*.10+r.normal(0,7),158+r.uniform(-8,24))] for x in r.uniform(112,288,26)], DARK, 1.1, .45, .75, taper=(.2,.7))
-        for k in (-1, 1):
-            for n in range(4): wisp(s, (200+k*(74+n*7),66+n*5), (200+k*(112+n*9),120), (200+k*(122+n*7+r.normal(0,2)),196+r.uniform(-14,14)), 7.5)
+        # See-through bangs: slender strands that fan out from the crown and curl at their ends, between two soft sweeps.
+        crown_ = [(200,35),(174,36,164,58,168,86),(200,94,232,86),(236,58,226,36,200,35)]
+        lock(s, crown_, [([(200,36),(170,44,170,92)],[(200,36),(230,44,230,92)])], 60, 0, sheen=(.3,.7))
+        ends = np.linspace(-1,1,11)
+        for i in (0,10,2,8,4,6,1,9,3,7,5):
+            e = ends[i]+r.normal(0,.025); a = 1 if e > 0 else -1; x = 200+e*70; y = 178-abs(e)**2*17+r.uniform(-4,3); x0 = 200+e*27
+            b = e if i % 3 else e*.4-.5*a*(abs(e) < .5); tress(s, (x0,58), (x0+e*2,104), (x0+(x-x0)*.52,y-42), (x+b*13,y), 6.0-abs(e)*1.0, 8, .72, False, .3)
+        for e in r.uniform(-1,1,34):
+            x = 200+e*72; x0 = 200+e*28; y = 176-abs(e)**2*16+r.uniform(-9,8); s.strokes([[(x0,64),(x0+e*2,106,x0+(x-x0)*.5,y-42,x+e*13,y+3)]], DARK*.55, 1.15, .3, .85, (.2,.4), .3)
+        for k in (-1, 1): sweep(s, k, [(200,36),(224,48,227,74),(256,146,348,186)])
         fly(s)
     elif kind == 'swept':
-        L = [(272,36),(110,6,38,100,48,212),(62,190,78,178),(150,176,214,128),(256,96,272,36)]
-        R = [(262,40),(326,30,364,104,354,212),(342,184,330,172),(312,112,262,40)]
-        lock(s, R, [([(264,40),(362,50,353,208)],[(264,42),(300,110,330,170)])], 90, 1.9)
-        lock(s, L, [([(270,37),(54,20,50,208)],[(271,40),(240,140,80,177)])], 190, 1.9)
-        for n in range(9):
-            t = n/8; wisp(s, (262-t*34,70+t*34), (206-t*50,140+t*20), (120-t*50+r.normal(0,5),182+t*16+r.uniform(-5,7)), 4.6)
-        fly(s)
+        # One smooth fall of hair from a side parting.
+        R = [(238,40),(320,20,362,96,356,214),(350,206),(338,166,300,150),(262,128,246,66),(238,40)]
+        lock(s, R, [([(240,40),(252,120,350,190)],[(240,38),(362,34,356,212)])], 100, 0)
+        L = [(246,36),(96,8,34,96,44,214),(50,206),(54,176,70,166),(150,158,206,116),(238,92,250,52),(246,36)]
+        lock(s, L, [([(248,40),(56,6,45,208)],[(250,44),(232,140,56,176)])], 210, 0, sheen=(.18,.46))
+        edge = points([(250,48),(238,92,206,116),(150,158,70,167),(56,172,48,200)], 2)
+        s.strokes([edge, edge+np.array((.4,1.6)), edge+np.array((0,-2))], DARK*.5, 1.6, .5, .8, (.4,.2), .4)
+        for i, t in enumerate((.42,.52,.62,.72)):
+            a = edge[int(len(edge)*t)]; s.strokes([[tuple(a),(a[0]-34,a[1]+14+i,a[0]-62-i*4,a[1]+18+i*5)]], DARK*.7, 1.4, .4, .8, (.3,.6), .3)
+        edge = points([(246,60),(262,128,300,150),(338,166,352,204)], 2); s.strokes([edge, edge+np.array((0,1.4))], DARK*.5, 1.5, .5, .8, (.4,.2), .4); fly(s)
     elif kind == 'parted':
-        for k in (-1, 1):
-            q = mirror(k, [(194,38),(282,28,358,90,354,212),(340,182,322,168),(262,156,218,116,194,38)])
-            lock(s, q, [(mirror(k,[(196,38),(350,50,352,208)]), mirror(k,[(194,40),(230,130,322,166)]))], 120, 1.9)
-            for n in range(5): wisp(s, (200+k*(16+n*13),90+n*13), (200+k*(48+n*13),134+n*6), (200+k*(86+n*13),164+n*7+r.uniform(-3,6)), 4.4)
+        for k in (-1, 1): sweep(s, k, [(199,36),(204,76,232,118),(272,158,348,186)], 140)
         fly(s)
     elif kind == 'full':
-        q = [(200,36),(96,30,40,92,46,200),(66,186,84,174),(120,164,160,166),(200,170,240,166),(280,164,316,174),(334,186,354,200),(360,92,304,30,200,36)]
-        lock(s, q, [([(200,37),(66,40,50,198)],[(200,37),(196,90,196,167)]),([(200,37),(204,90,204,167)],[(200,37),(334,40,350,198)])], 150, 1.2)
-        for x in np.linspace(84,316,34)+r.normal(0,2,34): wisp(s, (200+(x-200)*.8,120), (x,150), (x+(x-200)*.03+r.normal(0,2),172+r.uniform(-3,8)+abs(x-200)**2*.0007), 4.6)
+        # Rounded bangs in soft locks that turn under.
+        q = [(200,34),(92,28,38,92,46,212),(54,190,76,177),(136,166,200,166),(264,166,324,177),(346,190,354,212),(362,92,308,28,200,34)]
+        lock(s, q, [([(200,36),(64,38,50,206)],[(200,36),(194,90,196,166)]),([(200,36),(206,90,204,166)],[(200,36),(336,38,350,206)])], 150, 0)
+        low = lambda e: 168+abs(e)**2.2*14
+        for e in np.concatenate([np.linspace(-1,1,60)+r.normal(0,.012,60)]):
+            x = 200+e*130; L = r.uniform(3,9); s.strokes([[(x-e*3,low(e)-34),(x+e*3,low(e)-10,x-e*5,low(e)+L)]], DARK*(.6 if r.random() < .7 else 1.6), 2.2, .35, .85, (.4,.45), .3)
+        for e in (-.62,-.2,.31,.74):                              # Small partings where the forehead shows.
+            x = 200+e*130; n = 5*(1-abs(e)*.3); m = s.shape([(x-n,low(e)+12),(x+e*2,low(e)-6,x+e*6,low(e)-26),(x+n*.6,low(e)-6,x+n,low(e)+12),(x-n,low(e)+12)]); s.px *= (1-m*.95)[..., None]
         fly(s)
     elif kind == 'back':
-        q = [(200,34),(100,28,42,90,48,206),(56,150,96,116),(144,84,200,84),(256,84,304,116),(344,150,352,206),(358,90,300,28,200,34)]
-        lock(s, q, [([(96,118),(60,150,50,200)],[(200,86),(180,56,150,40)]),([(200,86),(220,56,250,40)],[(304,118),(340,150,350,200)])], 100, 2)
-        s.clip = s.shape(q)
-        s.strokes([[(x,88+abs(x-200)**2*.0024),(x+(x-200)*.05,74),][:1]+[(x+(x-200)*.1,60,200+(x-200)*1.1,44)] for x in r.uniform(110,290,60)], DARK, 1.6, .55, .7); s.clip = None
-        for k in (-1, 1): wisp(s, (200+k*122,150), (200+k*140,190), (200+k*126,232), 4)
+        q = [(200,32),(100,26,42,90,48,206),(56,150,96,116),(144,84,200,84),(256,84,304,116),(344,150,352,206),(358,90,300,26,200,32)]
+        lock(s, q, [([(96,118),(56,150,50,204)],[(200,86),(170,40,120,44)]),([(200,86),(230,40,280,44)],[(304,118),(344,150,350,204)])], 70, 0, sheen=None)
+        s.clip = crayon(s, s.shape(q)); fans = [[(x,87+abs(x-200)**2*.0024),(x+(x-200)*.02,62,200+(x-200)*1.12,40+abs(x-200)*.12)] for x in r.uniform(100,300,130)]
+        s.strokes(fans[:60], DARK*.6, 1.6, .45, .75); s.strokes(fans[60:100], MID*1.05, 1.5, .5, .75); s.strokes(fans[100:], LIGHT*.95, 1.5, .6, .7); s.clip = None
+        for k in (-1, 1): tress(s, (200+k*118,136), (200+k*142,160), (200+k*146,196), (200+k*128,234), 3, 4, .1)
     elif kind == 'curly': curls(s, [(200+np.cos(t)*124,166-np.sin(t)*92) for t in np.linspace(.12,np.pi-.12,12)]+[(200+x,104+abs(x)*.12) for x in (-66,-33,0,33,66)], 25, 2)
     else:
-        lock(s, [(212,34),(110,18,40,80,52,206),(68,190,74,164),(92,150,104,136),(200,96,300,128),(318,160,328,164),(334,192,348,206),(364,80,300,22,212,34)], [([(222,36),(60,20,56,200)],[(222,36),(190,70,204,110)]),([(222,36),(230,70,254,110)],[(222,36),(350,30,346,200)])], 130, 2)
-        for x in np.linspace(92,312,20)+r.normal(0,3,20): wisp(s, (212+(x-212)*.62,76), (x+8,116), (x-6+r.normal(0,4),146+r.uniform(-8,14)), 8)
-        s.strokes([[(218,38),(200,14,176,16)],[(222,38),(226,14,248,18)],[(214,38),(186,22,160,28)]], DARK, 2.4, .4, .85, taper=(0,.8)); fly(s)
+        # Short and tousled: locks that all lean one way.
+        lock(s, [(222,34),(104,16,38,88,50,208),(62,186,78,150),(140,112,206,110),(280,112,322,150),(338,186,350,208),(364,84,306,20,222,34)], [([(226,36),(56,20,54,204)],[(226,36),(190,70,190,112)]),([(226,36),(234,70,236,112)],[(226,36),(352,30,348,204)])], 130, 0)
+        for i in list(range(0,12,2))+list(range(1,12,2)):
+            t = i/11; x0 = 132+t*160; x = 86+t*214; y = 160-np.sin(t*np.pi)*10+r.uniform(-4,5); tress(s, (x0,72), (x0+10,104), (x+22,y-18), (x-12,y), 12, 10, .4, False)
+        for k, x in ((-1,74),(1,326)): tress(s, (x,136), (x+k*8,154), (x+k*14,176), (x+k*8,204), 8, 7, .15, False)
+        s.strokes([[(224,38),(206,14,182,14)],[(228,38),(234,14,256,18)],[(220,38),(192,22,166,26)]], DARK*.6, 2.2, .35, .85, taper=(0,.8)); fly(s)
 @many('sides', ['long','thin'])
 def sides(s, kind):
     r = np.random.default_rng(3)
     for k in (-1, 1):
+        X = lambda x, y: (200+k*(x-200), y)
         if kind == 'long':
-            q = mirror(k, [(300,74),(346,104,353,190),(360,244,342,300),(330,258,327,210),(322,150,284,104),(300,74)])
-            lock(s, q, [(mirror(k,[(296,70),(362,120,347,298)]), mirror(k,[(286,96),(320,140,338,298)]))], 60, 1.5)
-            for n in range(4): wisp(s, (200+k*(134+n*4),190), (200+k*(134+n*5),240), (200+k*(126+n*7),282+r.uniform(-14,22)), 5)
+            q = mirror(k, [(296,70),(350,96,357,190),(364,250,340,306),(326,286,330,220),(326,150,284,104),(296,70)])
+            lock(s, q, [(mirror(k,[(292,66),(368,120,344,304)]), mirror(k,[(284,96),(326,140,332,296)]))], 60, 0)
+            for n in range(4): tress(s, X(333+n*5,176), X(342+n*4,214), X(344+n*3,258), X(322+n*8,292+r.uniform(-8,22)), 5, 5, .1)
         else:
-            for n in range(3): wisp(s, (200+k*(136+n*4),166), (200+k*(143+n*3),206), (200+k*(131+n*6),244+r.uniform(-14,14)), 4)
+            for n in range(3): tress(s, X(337+n*5,164), X(348+n*3,190), X(350+n*2,220), X(330+n*7,250+r.uniform(-12,16)), 3.2, 4, .1)
 def bun(s, x, y, rad=46):
     e = ellipse(x, y, rad*2, rad*1.9)
     lock(s, e, [([(x-rad,y+10),(x-10,y-rad*1.3,x+rad,y)],[(x-rad*.6,y+rad*.8),(x+8,y+10,x+rad*.9,y+rad*.5)])], 46, 2)
     s.strokes([[(x-rad*.5,y+6),(x-6,y-24,x+rad*.45,y-4),(x+rad*.3,y+22,x-6,y+16)]], DARK, 1.8, .5, .8)
 def curls(s, where, rad=25, seed=3):
     r = np.random.default_rng(seed)
-    for x, y in where: R = rad*r.uniform(.8,1.15); s.wash(s.shape(ellipse(x,y,R*2.05,R*2)), MID, wet=.3, grain=.5, edge=.35, wob=1.5)
+    for x, y in where: R = rad*r.uniform(.8,1.15); s.lay(rgb(.24), crayon(s, s.shape(ellipse(x,y,R*2.05,R*2))))
     for x, y in where:
         R = rad*r.uniform(.75,1.0); a0 = r.uniform(0,6.3); sg = r.choice([-1,1])
         def spiral(k0, k1, turns):
             t = np.linspace(0,1,46); a = a0+sg*t*turns*6.28; q = R*lerp(k0,k1,t); return np.stack([x+np.cos(a)*q, y+np.sin(a)*q], 1)
-        s.strokes([spiral(1.02,.2,1.7)], DARK, 3.6, .5, .85); s.strokes([spiral(.86,.24,1.5)], LIGHT, 2.6, .62, .75); s.strokes([spiral(.66,.3,1.1)], GLINT, 1.6, .7, .55)
+        s.strokes([spiral(1.02,.2,1.7)], DARK*.4, 3.4, .5, .85); s.strokes([spiral(.9,.2,1.6)], MID*1.2, 3.0, .6, .85); s.strokes([spiral(.68,.3,1.2)], LIGHT, 2.6, .6, .85)
 
 BACK = [(52,220),(36,40,200,36),(364,40,348,220),(200,262,52,220)]
-def crown(s): lock(s, BACK, [([(200,40),(60,60,60,260)],[(200,40),(340,60,340,260)])], 60, 2)
-def curtain(s, right, inner, down):
+def crown(s): lock(s, BACK, [([(200,38),(34,30,52,224)],[(200,40),(196,120,190,240)]),([(200,40),(204,120,210,240)],[(200,38),(366,30,348,224)])], 80, 0)
+def curtain(s, right, inner, down, hem=None):
     """Long hair, drawn as a right half and its mirror image."""
     for k in (-1, 1):
         q = [(200,38)]+right+[(200,right[-1][-1]-8),(200,38)]; lock(s, mirror(k, q), [(mirror(k, [(200,40)]+right[:down]), mirror(k, inner))], 130, 0)
-    left = [tuple(400-v if i % 2 == 0 else v for i, v in enumerate(q)) for q in right]
-    for q in (right, left): s.strokes([[(200,38)]+q], DARK*.8, 2.2, .5, .95, (0,0)); s.strokes([[(201,37)]+q], DARK*.8, 1.3, .5, .6, (0,0))
+        if hem: x0, x1, y, L, curl = hem
+        for t in np.linspace(0,1,11) if hem else ():
+            x = 200+k*(x0+(x1-x0)*t+s.rng.uniform(-3,3)); tress(s, (x,y-34), (x+k*2,y-12), (x+k*4,y+L*.4), (x-k*curl*(.4+t),y+L*(.6+.4*np.sin(t*3))+s.rng.uniform(-4,5)), 9, 8, .12, False)
+    left = [tuple(400-v if i % 2 == 0 else v for i, v in enumerate(q)) for q in right]; n = len(right) if not hem else 2
+    for q in (right, left): s.strokes([[(200,38)]+q[:n]], DARK*.6, 1.9, .55, .8, (0,.1))
 def tie(s, x, y): s.wash(s.shape(ellipse(x,y,26,20)), .2, wob=.5); s.outline(ellipse(x,y,26,20), .1, 1.6, 1)
 def tail(s, k, pts, ends):
     q = mirror(k, pts); lock(s, q, [(mirror(k, ends[0]), mirror(k, ends[1]))], 80, 2)
@@ -264,9 +315,9 @@ def braid(s, k, x, y0, n, w):
     y = y0+n*w*.62; tie(s, cx, y); q = [(cx-9,y+4),(cx-16,y+24,cx-4,y+36),(cx+6,y+40,cx+12,y+32),(cx+14,y+18,cx+9,y+4),(cx-9,y+4)]; lock(s, q, [([(cx-8,y+4),(cx-10,y+34)],[(cx+8,y+4),(cx+10,y+32)])], 14, 1.4)
 @many('hair', ['bob','long','waves','ringlets','pigtails','pony','halfup','buns','curls','puffs','crop'])
 def hair(s, style):
-    if style == 'bob': curtain(s, [(318,36,372,120,366,226),(364,292,350,322,318,334),(280,346,240,344)], [(200,40),(214,150,216,344)], 2)
-    elif style == 'long': curtain(s, [(322,34,370,110,366,230),(364,330,374,430),(330,452,286,440)], [(200,40),(236,180,262,440)], 2)
-    elif style == 'waves': curtain(s, [(270,34,330,70),(384,150,362,214),(346,256,376,296),(392,346,350,366),(366,392,330,404),(286,410,264,380)], [(200,40),(236,200,250,390)], 4)
+    if style == 'bob': curtain(s, [(318,36,372,120,366,226),(364,292,350,322,318,334),(280,346,240,344)], [(200,40),(214,150,216,344)], 2, (20,146,322,26,16))
+    elif style == 'long': curtain(s, [(322,34,370,110,366,230),(364,330,374,430),(330,452,286,440)], [(200,40),(236,180,262,440)], 2, (76,162,424,34,12))
+    elif style == 'waves': curtain(s, [(270,34,330,70),(384,150,362,214),(346,256,376,296),(392,346,350,366),(366,392,330,404),(286,410,264,380)], [(200,40),(236,200,250,390)], 4, (64,146,384,26,10))
     elif style == 'ringlets':
         crown(s)
         for k in (-1, 1):
@@ -277,7 +328,7 @@ def hair(s, style):
     elif style == 'pony':
         tail(s, 1, [(262,34),(330,-6,372,56),(398,130,388,230),(394,290,366,330),(366,300,356,300),(344,296,340,306),(352,200,330,120),(306,70,262,44),(262,34)], ([(264,34),(390,10,368,326)],[(264,44),(350,110,342,304)])); crown(s); tie(s, 274, 44)
     elif style == 'halfup':
-        curtain(s, [(322,34,370,110,364,230),(362,310,372,390),(330,412,280,402)], [(200,40),(236,180,258,402)], 2); bun(s, 200, 30, 30)
+        curtain(s, [(322,34,370,110,364,230),(362,310,372,390),(330,412,280,402)], [(200,40),(236,180,258,402)], 2, (70,160,388,34,12)); bun(s, 200, 30, 30)
     elif style == 'buns': bun(s, 86, 72); bun(s, 314, 72); crown(s)
     elif style == 'curls': curls(s, [(200+np.cos(t)*150,186-np.sin(t)*(138 if np.sin(t)>0 else 90)) for t in np.linspace(-.75,np.pi+.75,17)], 36, 1)
     elif style == 'puffs':
@@ -394,9 +445,9 @@ def wear(s, kind):
     if kind == 'blossom': blossom(s, 304, 104, 1.15, turn=.3); blossom(s, 334, 134, .66, 0xF9C6D0)
     elif kind == 'glasses':
         for k, cx, cy in EYES:
-            s.outline(ellipse(cx, cy, 104, 94), 0x5C4030, 4.2, 2, .25); s.strokes([[(cx-34,cy-16),(cx-26,cy-34,cx-8,cy-38)]], 0xFFFFFF, 2.4, .5, .7)
-            s.strokes([[(200+k*116,cy-8),(200+k*134,cy-14)]], 0x5C4030, 4, .25)
-        s.strokes([[(188,200),(200,190,212,200)]], 0x5C4030, 4, .25)
+            s.outline(ellipse(cx, cy, 116, 100), 0x5C4030, 4.2, 2, .25); s.strokes([[(cx-40,cy-16),(cx-32,cy-36,cx-12,cy-41)]], 0xFFFFFF, 2.4, .5, .7)
+            s.strokes([[(200+k*131,cy-8),(200+k*142,cy-12)]], 0x5C4030, 4, .25)
+        s.strokes([[(184,202),(200,192,216,202)]], 0x5C4030, 4, .25)
     elif kind == 'ears':
         for k in (-1, 1):
             blob(s, mirror(k,[(264,54),(300,-4,322,8),(350,30,344,104),(310,60,264,54)]), 0xFBF1E2, 2); blob(s, mirror(k,[(290,48),(308,16,318,22),(334,42,332,78),(314,54,290,48)]), 0xF3AEB6, 0)
