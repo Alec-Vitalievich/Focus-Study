@@ -128,7 +128,9 @@ struct Home: View {
         ZStack {
             Room(data: studio.data, top: top + 50, bottom: bottom + 52, edit: { studio.panel = .avatar },
                  sit: { seat in withAnimation(.snappy) { studio.data.seats[studio.data.place.rawValue] = seat } }, music: { studio.data.music.toggle() })
-            LinearGradient(colors: [.black.opacity(0.15), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.22)).allowsHitTesting(false)
+            // Keeps the clock readable over the painting.
+            LinearGradient(colors: [.paper.opacity(0.85), .paper.opacity(0.6), .paper.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: top + 16).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
             VStack {
                 HStack(spacing: 10) {
                     Button { studio.panel = .avatar } label: {

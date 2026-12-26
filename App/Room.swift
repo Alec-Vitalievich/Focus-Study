@@ -190,6 +190,8 @@ struct Room: View {
         var line: String
         var spot: Spot
         var person: Regular?
+        /// Where they sit.
+        var at: Sitting?
     }
     private var people: [Int: Regular] { data.place == .bedroom ? [:] : Regular.seated(in: data.place, at: hour, mine: data.seat) }
     private var still: Bool { reduceMotion || phase != .active }
@@ -238,23 +240,35 @@ struct Room: View {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); hour = .now }
         }
     }
-    /// Above what was tapped. Never under the place name, which would take the taps, and off your buddy’s face where there’s room.
+    /// Beside what was tapped, where it covers the least of your buddy’s face and of whoever is talking.
+    /// Never under the buttons or the place name, which would take the taps.
     private func place(_ talk: Talk, _ width: CGFloat, _ height: CGFloat, _ origin: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
-        let half: CGFloat = talk.person == nil ? 38 : 60
-        let mine = data.sitting, size: CGFloat = mine.width * width
-        let left: CGFloat = origin.x + mine.x * width - size * 0.36
-        let up: CGFloat = origin.y + mine.y * height - size * (mine.upon ? 1.15 : 1.02)
-        let head = CGRect(x: left, y: up, width: size * 0.72, height: size * 0.76)
-        let x: CGFloat = min(w - 135, max(135, origin.x + talk.spot.x * width))
-        let highest: CGFloat = top + half, lowest: CGFloat = h - bottom - half + 4
-        func clear(_ y: CGFloat) -> Bool {
-            let bubble = CGRect(x: x - 125, y: y - half, width: 250, height: half * 2)
-            return !bubble.intersects(head) && y >= highest && y <= max(highest, lowest)
+        let half: CGFloat = talk.person == nil ? 38 : 60, wide: CGFloat = min(250, w - 40) / 2
+        let highest: CGFloat = top + half, lowest: CGFloat = max(highest, h - bottom - half + 4)
+        let mine: CGRect = face(data.sitting, width, height, origin)
+        let faces: [CGRect] = [mine] + (talk.at.map { [face($0, width, height, origin)] } ?? [])
+        let wish = CGPoint(x: origin.x + talk.spot.x * width, y: origin.y + talk.spot.y * height - half + 8)
+        let xs: [CGFloat] = [min(w - wide - 10, max(wide + 10, wish.x)), wide + 10, w - wide - 10]
+        let ys: [CGFloat] = [wish.y, highest, lowest] + faces.flatMap { [$0.minY - half - 4, $0.maxY + half + 4] }
+        var best = CGPoint(x: xs[0], y: highest), least = CGFloat.infinity
+        for x in xs {
+            for y in ys.map({ min(lowest, max(highest, $0)) }) {
+                let bubble = CGRect(x: x - wide, y: y - half, width: wide * 2, height: half * 2)
+                var cost: CGFloat = (abs(x - wish.x) + abs(y - wish.y)) / 2000
+                for face in faces {
+                    let hidden = bubble.intersection(face)
+                    if !hidden.isNull { cost += hidden.width * hidden.height / (face.width * face.height) }
+                }
+                if cost < least { (best, least) = (CGPoint(x: x, y: y), cost) }
+            }
         }
-        let usual: CGFloat = max(highest, min(lowest, origin.y + talk.spot.y * height - half + 8))
-        let above: CGFloat = head.minY - half - 4, below: CGFloat = head.maxY + half + 4
-        let otherwise: CGFloat = talk.spot.y < mine.y - 0.1 ? highest : lowest
-        return CGPoint(x: x, y: [usual, above, below].first(where: clear) ?? otherwise)
+        return best
+    }
+    /// Someone’s head on the screen.
+    private func face(_ at: Sitting, _ width: CGFloat, _ height: CGFloat, _ origin: CGPoint) -> CGRect {
+        let size: CGFloat = at.width * width
+        let up: CGFloat = origin.y + at.y * height - size * (at.upon ? 1.15 : 1.02)
+        return CGRect(x: origin.x + at.x * width - size * 0.36, y: up, width: size * 0.72, height: size * 0.76)
     }
     /// Where the room’s top left corner goes, so that no edge comes into view.
     private func corner(_ width: CGFloat, _ height: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
@@ -315,8 +329,8 @@ struct Room: View {
             .accessibilityLabel(name).accessibilityIdentifier(id).position(x: at.x * width, y: at.y * height - w * (at.upon ? 0.68 : 0.58))
     }
 
-    private func say(_ name: String, _ line: String, _ spot: Spot, _ person: Regular? = nil) {
-        withAnimation(.snappy) { talk = Talk(name: name, line: line, spot: spot, person: person) }
+    private func say(_ name: String, _ line: String, _ spot: Spot, _ person: Regular? = nil, at: Sitting? = nil) {
+        withAnimation(.snappy) { talk = Talk(name: name, line: line, spot: spot, person: person, at: at) }
     }
     private func tapped(_ item: Item) {
         taps[item.id, default: 0] += 1
@@ -335,13 +349,13 @@ struct Room: View {
     }
     private func greet(_ person: Regular, _ at: Sitting) {
         say(person.name, data.mode == .rest ? person.resting : data.current == nil ? person.hello : person.working,
-            Spot(x: at.x, y: at.y - at.width * 1.4), person)
+            Spot(x: at.x, y: at.y - at.width * 1.4), person, at: at)
     }
     private func act(_ mood: Buddy.Mood, _ line: String, to person: Regular, _ talk: Talk) {
         moods[person.id] = mood
         if mood == .wave || mood == .cheer { moods[RoomScene.me] = mood }
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-        self.talk = Talk(name: person.name, line: line, spot: talk.spot, person: nil)
+        self.talk = Talk(name: person.name, line: line, spot: talk.spot, person: nil, at: talk.at)
         Task {
             try? await Task.sleep(for: .seconds(4))
             if moods[person.id] == mood { moods[person.id] = nil }
