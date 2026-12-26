@@ -133,7 +133,12 @@ class Canvas:
     def save(self, name, max_width=None, solid=False):
         out = ART/name; out.parent.mkdir(parents=True, exist_ok=True); a = self.px[..., 3:]; c = np.where(a > 1e-4, self.px[..., :3]/np.maximum(a,1e-4), 0)
         im = Image.fromarray((np.clip(np.concatenate([c,a],2),0,1)*255+.5).astype('uint8'), 'RGBA')
-        (im.convert('RGB') if solid else im).save(str(out)+'.png')
+        if solid: im = im.convert('RGB')
+        else:
+            # 256 well-chosen colours look the same and take less than half the space.
+            try: import imagequant; im = imagequant.quantize_pil_image(im, dithering_level=1.0, max_colors=256, min_quality=0, max_quality=100)
+            except ImportError: print('Install imagequant for smaller pictures.')
+        im.save(str(out)+'.png')
         if self.dyed:
             a = self.grey[..., 1:]; g = np.where(a > 1e-4, self.grey[..., :1]/np.maximum(a,1e-4), 0)
             Image.fromarray((np.clip(np.concatenate([g,a],2),0,1)*255+.5).astype('uint8'), 'LA').save(str(out)+'-tint.png')

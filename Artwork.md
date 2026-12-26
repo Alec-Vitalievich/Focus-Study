@@ -8,7 +8,7 @@ Everything is drawn by the Python scripts in `Tools/buddy`, with pencil lines, c
 | `things.py` | `Artwork/Things`: furniture, desk things, treats, tab pictures, and the cats and other things in rooms. A `-tint` picture is the part that can be recolored |
 | `scenes.py` | `Artwork/Scenes`: the rooms, what is outside My Room's window, and the town |
 | `town.py` | The town map. Its streets must match `TownMap.town` in `App/World.swift` |
-| `icons.py` | The app icon, and the set in `Icons.xcassets` that follows the buddy |
+| `icons.py` | The app icon, and the set in `BuddyIcons` that follows the buddy |
 
 Run a script in its folder to draw everything, or add the start of a name to draw only that, such as `python3 things.py tatamiBed`. `brush.py` and `canvas.py` hold the pencils and brushes.
 

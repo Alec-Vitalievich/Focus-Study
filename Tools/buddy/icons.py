@@ -1,4 +1,5 @@
 """App icons with one of the buddies, drawn from the same parts at full size."""
+import re
 from parts import *
 from canvas import Canvas, box, poly, around
 from things import *
@@ -42,14 +43,13 @@ def save(c, path, size=1024): p = np.clip(c.px[..., :3], 0, 1); im = Image.froma
 HAIRS = [0x2B2427, 0x5A3324, 0xC4552F, 0xE3B566, 0xC3CAD4, 0xEE9CB0, 0xB79AD6, 0x7FA9DB]      # The same as Look.iconHairs in the app.
 SKINS = [0xFBD9BD, 0xCF9161, 0x7A4630]
 CUTS = [f'{a}-{b}' for a in ('bob','long','tied') for b in ('airy','parted','drift','swept','full')]+['crop','shaved','curls','puffs','buns']
-SETS = OUT.parents[1]/'Icons.xcassets'
+SETS = OUT.parents[1]/'BuddyIcons'
 def part_(name): return np.asarray(Image.open(OUT/f'{name}.png').convert('RGBA').resize((420,504), Image.BOX), 'float32')/255
 def over_(out, im): a = im[..., 3:]; out[..., :3] = im[..., :3]*a+out[..., :3]*(1-a); out[..., 3:] = a+out[..., 3:]*(1-a)
 def clear(draw):
     """A layer of its own with nothing behind it."""
     c = Canvas(512, 512, 2, 3); draw(c); p = c.px; return cv2.resize(np.clip(p,0,1), (384,384), interpolation=cv2.INTER_AREA)
 def cut_icons(cut):
-    import json
     style, _, bangs = cut.partition('-'); hair = {'tied':'pigtails'}.get(style, style); bangs = bangs or {'crop':'crop','curls':'curly','puffs':'back','buns':'airy'}.get(style, '')
     back = cv2.resize(np.clip(background().px[..., :3],0,1), (384,384), interpolation=cv2.INTER_AREA); front = clear(cup); n = 0
     for h, color in enumerate(HAIRS):
@@ -64,11 +64,15 @@ def cut_icons(cut):
                 over_(b, H('fringe-'+bangs))
             if style not in ('shaved','crop'): over_(b, level(part_('tie-bow'), 0xE27483, False))
             y = -7; o = back.copy(); q = b[-y:-y+384, 18:18+384]; o = q[..., :3]*q[..., 3:]+o*(1-q[..., 3:]); o = front[..., :3]+o*(1-front[..., 3:])
-            im = Image.fromarray((np.clip(o,0,1)*255+.5).astype('uint8')); d = SETS/f'Buddy-{cut}-{h}-{t}.appiconset'; d.mkdir(parents=True, exist_ok=True); im = im.convert('RGB')
-            for k in (2, 3): im.resize((60*k,60*k), Image.LANCZOS).quantize(160, Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(d/f'{k}.png')
-            (d/'Contents.json').write_text(json.dumps({'images':[{'filename':f'{k}.png','idiom':'iphone','scale':f'{k}x','size':'60x60'} for k in (2,3)],'info':{'version':1,'author':'xcode'}})); n += 1
+            im = Image.fromarray((np.clip(o,0,1)*255+.5).astype('uint8')); im = im.convert('RGB')
+            for k in (2, 3): im.resize((60*k,60*k), Image.LANCZOS).quantize(160, Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(SETS/f'Buddy-{cut}-{h}-{t}@{k}x.png')
+            n += 1
     return n
 if __name__ == '__main__':
     if sys.argv[1:] != ['set']: save(main(), OUT.parents[1]/'Assets.xcassets/AppIcon.appiconset/Petal.png')
-    SETS.mkdir(exist_ok=True); (SETS/'Contents.json').write_text('{"info":{"version":1,"author":"xcode"}}')
+    SETS.mkdir(exist_ok=True)
     with Pool(4) as pool: print(sum(pool.map(cut_icons, CUTS, 1)), 'buddy icons')
+    # iOS needs every icon listed. Loose files stay small, while an asset catalog would store them again at three times the size.
+    names = sorted({f.name.split('@')[0] for f in SETS.glob('*.png')}); plist = OUT.parents[1]/'App/Info.plist'; text = plist.read_text()
+    listed = '<key>CFBundleIcons</key><dict><key>CFBundleAlternateIcons</key><dict>\n'+''.join(f'<key>{n}</key><dict><key>CFBundleIconFiles</key><array><string>BuddyIcons/{n}</string></array></dict>\n' for n in names)+'</dict></dict>\n'
+    text = re.sub(r'<key>CFBundleIcons</key>.*?</dict></dict>\n(?=<|$)', '', text, flags=re.S); plist.write_text(text.replace('</dict>\n</plist>', listed+'</dict>\n</plist>'))
