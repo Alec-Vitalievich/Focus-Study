@@ -23,8 +23,8 @@ struct Look: Codable, Hashable {
         }
     }
     enum Fringe: String, Codable, CaseIterable {
-        case wispy, swept, parted, full, back, curly, crop
-        var name: String { ["Wispy", "Side-swept", "Parted", "Full", "Swept back", "Curly", "Short"][Fringe.allCases.firstIndex(of: self)!] }
+        case wispy, airy, parted, full, drift, swept, arched, rounded, back, curly, crop
+        var name: String { ["See-through", "Airy", "Curtain", "Full", "Drifting", "Side-swept", "Arched", "Rounded", "Swept back", "Curly", "Short"][Fringe.allCases.firstIndex(of: self)!] }
     }
     enum Eyes: String, Codable, CaseIterable {
         case sparkly, lashes, inky, sleepy, dot, happy
@@ -53,7 +53,7 @@ struct Look: Codable, Hashable {
     var blush = true
     var freckles = true
     var eyes = Eyes.sparkly
-    var iris: UInt32 = 0x4A2A1C
+    var iris: UInt32 = 0x33201A
     var gaze = Gaze.together
     var brows = Brows.soft
     var mouth = Mouth.pout
@@ -80,7 +80,7 @@ struct Look: Codable, Hashable {
         ("Pink", 0xEE9CB0), ("Peach", 0xF3B38F), ("Lilac", 0xB79AD6), ("Violet", 0x7C5AA6), ("Navy", 0x3B4A78), ("Sky", 0x7FA9DB),
         ("Teal", 0x4E9C9A), ("Mint", 0x97CDB5)]
     static let irises: [(name: String, color: UInt32)] = [
-        ("Dark brown", 0x4A2A1C), ("Brown", 0x7A4A2A), ("Hazel", 0x93793B), ("Amber", 0xC98A2E), ("Green", 0x4F8A4B), ("Teal", 0x3C8C8C),
+        ("Ink", 0x33201A), ("Dark brown", 0x4A2A1C), ("Brown", 0x7A4A2A), ("Hazel", 0x93793B), ("Amber", 0xC98A2E), ("Green", 0x4F8A4B), ("Teal", 0x3C8C8C),
         ("Blue", 0x4A7FB5), ("Grey", 0x75808C), ("Violet", 0x7B57A8), ("Rose", 0xC25B78)]
     static let ribbons: [(name: String, color: UInt32)] = [
         ("Pink", 0xF2A3B5), ("Red", 0xC9414F), ("Gold", 0xE8B64C), ("Mint", 0x93CDB4), ("Sky", 0x8DB9DE), ("Lilac", 0xBBA3DB), ("Cream", 0xF6E9D2), ("Black", 0x3A3035)]

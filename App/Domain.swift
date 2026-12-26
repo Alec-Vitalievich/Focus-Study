@@ -97,7 +97,7 @@ enum Item: String, Codable, CaseIterable, Identifiable {
         case .kotatsu: return ("Kotatsu", 180)
         case .wallShelf: return ("Wall shelf", 90)
         case .makeupTable: return ("Make-up table", 170)
-        case .chest: return ("Step chest", 150)
+        case .chest: return ("Tansu chest", 150)
         case .floorCushion: return ("Floor cushion", 40)
         case .rug: return ("Round rug", 70)
         case .foldingScreen: return ("Folding screen", 130)

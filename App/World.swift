@@ -45,14 +45,14 @@ extension Place {
         let pair = [-0.24, 0.24]
         switch self {
         case .bedroom: return []
-        case .tea: return [.init(x: 0.24, y: 0.72, width: 0.23, chairs: pair), .init(x: 0.76, y: 0.72, width: 0.23, chairs: pair),
-                           .init(x: 0.27, y: 0.97, width: 0.42, chairs: pair), .init(x: 0.76, y: 0.97, width: 0.42, chairs: pair)]
-        case .cafe: return [.init(x: 0.17, y: 0.74, width: 0.21, chairs: pair), .init(x: 0.50, y: 0.74, width: 0.21, chairs: pair), .init(x: 0.83, y: 0.74, width: 0.21, chairs: pair),
-                            .init(x: 0.27, y: 0.98, width: 0.38, chairs: pair), .init(x: 0.75, y: 0.98, width: 0.38, chairs: pair)]
-        case .library: return [.init(x: 0.27, y: 0.73, width: 0.36, chairs: [-0.32, 0, 0.32]), .init(x: 0.75, y: 0.73, width: 0.36, chairs: [-0.32, 0, 0.32]),
-                               .init(x: 0.50, y: 0.98, width: 0.72, chairs: [-0.34, 0, 0.34])]
-        case .hall: return [.init(x: 0.25, y: 0.70, width: 0.38, chairs: [-0.32, 0, 0.32]), .init(x: 0.75, y: 0.70, width: 0.38, chairs: [-0.32, 0, 0.32]),
-                            .init(x: 0.25, y: 0.97, width: 0.46, chairs: pair), .init(x: 0.76, y: 0.97, width: 0.46, chairs: pair)]
+        case .tea: return [.init(x: 0.24, y: 0.69, width: 0.23, chairs: pair), .init(x: 0.76, y: 0.69, width: 0.23, chairs: pair),
+                           .init(x: 0.27, y: 1.06, width: 0.42, chairs: pair), .init(x: 0.76, y: 1.06, width: 0.42, chairs: pair)]
+        case .cafe: return [.init(x: 0.17, y: 0.70, width: 0.21, chairs: pair), .init(x: 0.50, y: 0.70, width: 0.21, chairs: pair), .init(x: 0.83, y: 0.70, width: 0.21, chairs: pair),
+                            .init(x: 0.27, y: 1.05, width: 0.38, chairs: pair), .init(x: 0.75, y: 1.05, width: 0.38, chairs: pair)]
+        case .library: return [.init(x: 0.25, y: 0.70, width: 0.36, chairs: [-0.32, 0, 0.32]), .init(x: 0.75, y: 0.70, width: 0.36, chairs: [-0.32, 0, 0.32]),
+                               .init(x: 0.50, y: 1.06, width: 0.72, chairs: [-0.34, 0, 0.34])]
+        case .hall: return [.init(x: 0.25, y: 0.68, width: 0.38, chairs: [-0.32, 0, 0.32]), .init(x: 0.75, y: 0.68, width: 0.38, chairs: [-0.32, 0, 0.32]),
+                            .init(x: 0.25, y: 1.05, width: 0.46, chairs: pair), .init(x: 0.76, y: 1.05, width: 0.46, chairs: pair)]
         }
     }
     var seats: [Seat] {
@@ -62,8 +62,75 @@ extension Place {
         }
         return all
     }
+    /// How high the table’s far edge is painted, in its own widths above its feet.
+    var tableTop: Double {
+        switch self {
+        case .tea, .bedroom: return 0.35
+        case .cafe: return 0.36
+        case .library: return 0.21
+        case .hall: return 0.24
+        }
+    }
+    func sitting(at seat: Seat) -> Sitting {
+        let table = tables[seat.table]
+        let gap = table.chairs.count > 1 ? (table.chairs[1] - table.chairs[0]) * table.width : 0.21
+        return Sitting(x: seat.x, y: table.y - tableTop * table.width * 1.5, width: min(gap, 0.21) * 1.06, upon: false)
+    }
     /// The first seat on a first visit, at the front.
     var usualSeat: Int { max(0, seats.count - 2) }
+}
+
+/// Where a buddy is in a room, and how large.
+struct Sitting: Equatable {
+    var x: Double
+    /// The table’s far edge, or the floor under the shoes of someone who sits on something.
+    var y: Double
+    var width: Double
+    var upon: Bool
+}
+
+/// Something in a public room that answers when it’s tapped.
+struct Sight: Identifiable, Equatable {
+    enum Kind { case cat, sound, music, tip, plain }
+    let id: String
+    let name: String
+    /// Without one, it’s part of the painted room.
+    var picture: String?
+    /// The middle of its base.
+    let spot: Spot
+    let width: Double
+    /// Only for the painted ones, in room heights.
+    var height = 0.0
+    let kind: Kind
+    let lines: [String]
+
+    static let tips = ["Close the book and say it back in your own words.", "Do the hardest bit first, while you’re fresh.", "Teach it to someone. A cat counts.",
+                       "Mix two topics instead of doing one for hours.", "Test yourself before you reread.", "Look at it again tomorrow. That’s when it sticks.",
+                       "Stuck? Write down exactly what you don’t get.", "Finish by noting where to start next time."]
+}
+
+extension Place {
+    var sights: [Sight] {
+        switch self {
+        case .bedroom: return []
+        case .tea: return [
+            Sight(id: "chime", name: "Wind chime", picture: "chime", spot: Spot(x: 0.62, y: 0.24), width: 0.036, kind: .sound, lines: ["Ting, ting…", "A little breeze."]),
+            Sight(id: "kettle", name: "Kettle", picture: "kettle", spot: Spot(x: 0.515, y: 0.72), width: 0.075, kind: .sound, lines: ["Psssh… nearly ready.", "Fresh tea for everyone!"]),
+            Sight(id: "cat", name: "Mochi the cat", picture: "cat-white", spot: Spot(x: 0.05, y: 0.72), width: 0.065, kind: .cat, lines: ["Purr…", "Five more minutes…", "Mrrp?"])]
+        case .cafe: return [
+            Sight(id: "cakes", name: "Cake window", spot: Spot(x: 0.70, y: 0.55), width: 0.15, height: 0.18, kind: .plain, lines: ["Fresh from the oven!", "The strawberry one is winking at you."]),
+            Sight(id: "gramophone", name: "Gramophone", picture: "gramophone", spot: Spot(x: 0.335, y: 0.70), width: 0.075, kind: .music, lines: ["A little ballet to study by.", "Shh. Quiet time."]),
+            Sight(id: "cat", name: "Pépin the cat", picture: "cat-grey", spot: Spot(x: 0.665, y: 0.70), width: 0.06, kind: .cat, lines: ["Miaou.", "Is that a croissant?", "Purr…"])]
+        case .library: return [
+            Sight(id: "shelf", name: "Bookshelf", spot: Spot(x: 0.12, y: 0.42), width: 0.2, height: 0.38, kind: .tip, lines: Sight.tips),
+            Sight(id: "cat", name: "Inky the cat", picture: "cat-black", spot: Spot(x: 0.5, y: 0.485), width: 0.05, kind: .cat, lines: ["Purr…", "Inky has read them all.", "Mrow."]),
+            Sight(id: "telescope", name: "Telescope", picture: "telescope", spot: Spot(x: 0.045, y: 0.70), width: 0.085, kind: .plain, lines: ["You can see the fountain from here!", "Three stars, one tiny moon."]),
+            Sight(id: "lamp", name: "Reading lamp", picture: "floorlamp", spot: Spot(x: 0.957, y: 0.70), width: 0.07, kind: .sound, lines: ["Click!", "That’s cosier."])]
+        case .hall: return [
+            Sight(id: "board", name: "Chalkboard", spot: Spot(x: 0.5, y: 0.38), width: 0.54, height: 0.3, kind: .tip, lines: Sight.tips),
+            Sight(id: "skeleton", name: "Professor Bones", picture: "skeleton", spot: Spot(x: 0.5, y: 0.69), width: 0.075, kind: .plain, lines: ["You’ve got the backbone for this.", "No body studies like you!", "Rattle rattle."])]
+        }
+    }
 }
 
 // MARK: People in town
@@ -118,14 +185,13 @@ struct Regular: Identifiable, Equatable {
     }
     /// People move around every two hours. Your own seat is always yours.
     static func seated(in place: Place, at date: Date, mine: Int?) -> [Int: Regular] {
-        let visit = Int((date.timeIntervalSinceReferenceDate / 7200).rounded(.down))
         // Everyone is in one place at a time.
-        var dice = Dice("\(visit)")
-        var people = all
-        for i in people.indices.reversed() where i > 0 { people.swapAt(i, dice.roll(i + 1)) }
+        let (order, state) = shuffled(at: date)
+        let people = order
+        var dice = state
         let towns = Place.allCases.filter { $0 != .bedroom }
         var result = [Int: Regular]()
-        for (n, person) in people.enumerated() where towns[n % towns.count] == place {
+        for (n, person) in people.prefix(all.count - 2).enumerated() where towns[n % towns.count] == place {
             var free = place.seats.map(\.id).filter { result[$0] == nil }
             // Leave a free seat at each table.
             free.removeAll { id in
@@ -139,6 +205,14 @@ struct Regular: Identifiable, Equatable {
         if let mine { result[mine] = nil }
         return result
     }
+    private static func shuffled(at date: Date) -> ([Regular], Dice) {
+        var dice = Dice("\(Int((date.timeIntervalSinceReferenceDate / 7200).rounded(.down)))")
+        var people = all
+        for i in people.indices.reversed() where i > 0 { people.swapAt(i, dice.roll(i + 1)) }
+        return (people, dice)
+    }
+    /// The two who are out for a walk instead.
+    static func strolling(at date: Date) -> [Regular] { Array(shuffled(at: date).0.suffix(2)) }
 }
 
 // MARK: My Room
@@ -175,25 +249,39 @@ extension Item {
     var top: Double? {
         switch self {
         case .lowTable: return 0.36
-        case .kotatsu: return 0.52
+        case .kotatsu: return 0.5
         case .makeupTable: return 0.44
         case .wallShelf: return 0.2
         case .chest: return 0.8
         default: return nil
         }
     }
+    /// How far off the floor the shoes are for someone sitting on it, in its own widths.
+    var lift: Double {
+        switch self {
+        case .seat: return 0.12
+        case .tatamiBed: return 0.06
+        default: return -0.02
+        }
+    }
+    /// The mirror is on the left of the make-up table, so a buddy sits to the right.
+    var aside: Double { self == .makeupTable ? 0.16 : 0 }
+    /// These light up when tapped.
+    var glows: Bool { [.lamp, .moon, .nightstand, .paperLamp, .twinkle, .toadstool, .snowglobe].contains(self) }
     /// Its width at the front of the room, where the whole room is 1 wide.
     var width: Double {
         switch self {
         case .rug: return 0.46
-        case .tatamiBed: return 0.40
-        case .lowTable, .kotatsu: return 0.32
-        case .makeupTable, .foldingScreen: return 0.26
-        case .bookcase, .cabinet, .seat, .chest, .blossomTree, .twinkle: return 0.22
-        case .wallShelf: return 0.20
-        case .nightstand, .toadstool, .floorCushion: return 0.16
-        case .surfboard, .paperLamp: return 0.13
-        case .mug: return 0.06
+        case .tatamiBed: return 0.42
+        case .lowTable, .kotatsu, .makeupTable, .foldingScreen: return 0.32
+        case .bookcase, .blossomTree, .twinkle: return 0.29
+        case .cabinet, .chest: return 0.27
+        case .seat: return 0.26
+        case .wallShelf: return 0.22
+        case .nightstand, .toadstool: return 0.19
+        case .floorCushion: return 0.17
+        case .surfboard, .paperLamp: return 0.16
+        case .mug: return 0.065
         case .lamp, .sakura, .flowers, .shelf: return 0.11
         default: return 0.09
         }
@@ -288,6 +376,17 @@ extension Profile {
         if let roomSeat, let chosen = placed(roomSeat) { return chosen }
         return decor.filter { $0.item.perch != nil }.max { $0.spot.y < $1.spot.y }
     }
+    /// Where your buddy is, here or in a public room.
+    var sitting: Sitting {
+        guard place == .bedroom else { return place.sitting(at: place.seats[seat]) }
+        guard let thing = homeSeat else { return Sitting(x: 0.5, y: 0.93, width: 0.2, upon: true) }
+        let (spot, scale) = standing(thing), width = thing.item.width * scale
+        let x = spot.x + thing.item.aside * width * (thing.flipped == true ? -1 : 1)
+        if thing.item.perch == .behind {
+            return Sitting(x: x, y: spot.y - (thing.item.top ?? 0.35) * width * 1.5, width: 0.22 * scale, upon: false)
+        }
+        return Sitting(x: x, y: spot.y - thing.item.lift * width * 1.5, width: 0.22 * scale, upon: true)
+    }
     /// Your seat in a public room.
     var seat: Int {
         let saved = seats[place.rawValue] ?? place.usualSeat
@@ -309,6 +408,16 @@ struct TownMap {
     let paths: [(Int, Int)]
     /// The point outside each door.
     let doors: [Place: Int]
+    /// The point outside the shop.
+    var shop: Int?
+
+    /// The painted town. Tools/buddy/town.py draws the streets to the same points.
+    static let town = TownMap(
+        points: [Spot(x: 0.50, y: 0.58), Spot(x: 0.64, y: 0.74), Spot(x: 0.50, y: 0.92), Spot(x: 0.36, y: 0.74), Spot(x: 0.38, y: 0.50), Spot(x: 0.25, y: 0.46),
+                 Spot(x: 0.62, y: 0.50), Spot(x: 0.75, y: 0.46), Spot(x: 0.21, y: 0.86), Spot(x: 0.79, y: 0.86), Spot(x: 0.50, y: 1.30), Spot(x: 0.25, y: 1.30),
+                 Spot(x: 0.76, y: 1.30), Spot(x: 0.50, y: 0.30), Spot(x: 0.50, y: 1.44)],
+        paths: [(0, 1), (1, 2), (2, 3), (3, 0), (0, 4), (4, 5), (0, 6), (6, 7), (3, 8), (1, 9), (2, 10), (10, 11), (10, 12), (0, 13), (10, 14)],
+        doors: [.library: 5, .hall: 7, .cafe: 8, .tea: 9, .bedroom: 11], shop: 12)
 
     /// The nearest place on a street, and the street it is on.
     func nearest(_ spot: Spot) -> (spot: Spot, path: Int) {
@@ -352,6 +461,17 @@ struct TownMap {
     }
     func door(near spot: Spot, within reach: Double = 0.045) -> Place? {
         doors.filter { points[$0.value].distance(to: spot) <= reach }.min { points[$0.value].distance(to: spot) < points[$1.value].distance(to: spot) }?.key
+    }
+    func atShop(_ spot: Spot, within reach: Double = 0.045) -> Bool { shop.map { points[$0].distance(to: spot) <= reach } ?? false }
+    /// Where someone out for a walk is now. They go round three doors, at half your speed.
+    func stroll(_ person: Regular, at date: Date) -> (spot: Spot, left: Bool) {
+        var dice = Dice(person.id), ends = Array(doors.values).sorted() + [shop].compactMap { $0 }
+        let stops = (0..<3).map { _ in points[ends.remove(at: dice.roll(ends.count))] }
+        let steps = route(from: stops[0], to: stops[1]) + route(from: stops[1], to: stops[2]).dropFirst() + route(from: stops[2], to: stops[0]).dropFirst()
+        let lap = Walk(steps: steps, began: Date(timeIntervalSinceReferenceDate: 0))
+        let now = (date.timeIntervalSinceReferenceDate * 0.5).truncatingRemainder(dividingBy: lap.duration)
+        let here = lap.at(lap.began.addingTimeInterval(now))
+        return (here.spot, here.left)
     }
     func outside(_ place: Place) -> Spot { points[doors[place] ?? 0] }
 }

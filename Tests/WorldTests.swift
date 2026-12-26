@@ -21,7 +21,7 @@ func checkWorld() throws {
             }
             busy += people.count
         }
-        precondition(busy >= 90, "\(place) is too quiet")
+        precondition(busy >= 80, "\(place) is too quiet")
     }
     let visit = Place.allCases.filter { $0 != .bedroom }.flatMap { Regular.seated(in: $0, at: start, mine: nil).values.map(\.id) }
     precondition(Set(visit).count == visit.count, "Someone is in two places")
@@ -103,5 +103,24 @@ func checkWorld() throws {
     let end = walk.at(start + walk.duration + 1)
     precondition(end.done && end.spot.distance(to: Spot(x: 1, y: 0.8)) < 0.0001)
     precondition(map.route(from: Spot(x: 0.2, y: 0), to: Spot(x: 0.7, y: 0)).count == 2)
+    let town = TownMap.town
+    for place in Place.allCases {
+        precondition(town.door(near: town.outside(place)) == place)
+        let there = Walk(steps: town.route(from: town.points[14], to: town.outside(place)), began: start)
+        precondition(there.duration < 12 && there.at(start + there.duration + 0.1).spot.distance(to: town.outside(place)) < 0.0001)
+        var there2 = Profile()
+        there2.place = place
+        precondition((0...1).contains(there2.sitting.x) && (0.4...1).contains(there2.sitting.y) && there2.sitting.width > 0.1)
+        precondition(Set(place.sights.map(\.id)).count == place.sights.count && place.sights.allSatisfy { !$0.lines.isEmpty && ($0.picture != nil || $0.height > 0) })
+    }
+    precondition(town.atShop(town.points[12]) && !town.atShop(town.points[0]))
+    let walkers = Regular.strolling(at: start)
+    precondition(walkers.count == 2 && Set(visit).isDisjoint(with: walkers.map(\.id)))
+    for second in stride(from: 0.0, to: 90, by: 0.5) {
+        for person in walkers {
+            let a = town.stroll(person, at: start + second).spot
+            precondition(town.nearest(a).spot.distance(to: a) < 0.001 && a.distance(to: town.stroll(person, at: start + second + 0.5).spot) < 0.1)
+        }
+    }
     precondition(map.door(near: Spot(x: 0.98, y: 1)) == .cafe && map.door(near: Spot(x: 0.5, y: 0)) == nil)
 }

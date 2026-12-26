@@ -241,35 +241,19 @@ def point(s, x, y, w=13):
 def sides_(s, inner):
     for k in (-1, 1): sweep(s, k, inner); stray(s, k, 4)
 OPEN_ = [(200,36),(212,44,220,74),(252,144,348,182)]
-def beside(s, x, w, n=3, **a):
-    """The few strands between the bangs and the side of the hair."""
-    for k in (-1, 1): fine(s, lambda e,t,k=k: bez((200+k*(18+4*e),40),(200+k*(24+6*e),88),(200+k*(x-26+8*e),138),(200+k*(x+w*e),174-3*e),t), n, 20+k, (.3,.5), .1, loose=2, **a)
-TRY = {
- 'a': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*27,78),(200+e*31,132),(200+e*57,179-8*e*e),t), 24)),
- 'b': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*26,78),(200+e*46,130),(200+e*74,181-14*e*e),t), 22, 5, (.32,.55), .12, .26, .08, 14, .1)),
- 'c': lambda s: [sweep(s, k, [(200,36),(206,60,214,84),(244,146,348,182)]) for k in (-1,1)]+[point(s, 200, 77, 4)]+[fine(s, lambda e,t,k=k: bez((200+k*(6+5*e),38),(200+k*(16+12*e),92),(200+k*(40+22*e),158-12*e),(200+k*(112+14*e),172-9*e),t), 10, 4+k, (.5,.8), .10, .3, .02, 4) for k in (-1,1)],
- 'd': lambda s: (cap(s), fine(s, lambda e,t: bez((200+e*16,35),(200+e*98,48),(200+e*126,120),(200+e*122,176+5*e*e),t), 66, 4, (.72,.95), .04, .6, .05, 16)),
- 'e': lambda s: (sweep(s, 1, [(200,36),(228,40,234,66),(262,140,348,182)]), sweep(s, -1, [(200,36),(204,44,210,70),(258,144,350,182)]), point(s, 197, 84, 9), fine(s, lambda e,t: bez((212+e*14,36),(222+e*24,84),(206+e*38,138),(176+e*72,182-10*e*e+6*e),t), 26, 6, (.4,.75), .06, .4, -.05), stray(s, 1)),
- 'g': lambda s: (sides_(s, [(200,36),(224,42,232,72),(262,138,348,178)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*42,70),(200+e*56,120),(200+e*102,150+36*e*e),t), 44, 8, (.55,.88), .05, .55, .06)),
- 'h': lambda s: (sides_(s, [(200,36),(224,42,232,74),(264,144,348,182)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*66,62),(200+e*106,140),(200+e*80,183-8*e*e),t), 46, 9, (.66,.92), .04, .6, -.08, 14)),
+BANGS = {
+ 'wispy': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*27,78),(200+e*31,132),(200+e*57,179-8*e*e),t), 24)),
+ 'airy': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*26,78),(200+e*46,130),(200+e*74,181-14*e*e),t), 22, 5, (.32,.55), .12, .26, .08, 14, .1)),
+ 'parted': lambda s: [sweep(s, k, [(200,36),(206,60,214,84),(244,146,348,182)]) for k in (-1,1)]+[point(s, 200, 77, 4)]+[fine(s, lambda e,t,k=k: bez((200+k*(6+5*e),38),(200+k*(16+12*e),92),(200+k*(40+22*e),158-12*e),(200+k*(112+14*e),172-9*e),t), 10, 4+k, (.5,.8), .10, .3, .02, 4) for k in (-1,1)],
+ 'full': lambda s: (cap(s), fine(s, lambda e,t: bez((200+e*16,35),(200+e*98,48),(200+e*126,120),(200+e*122,176+5*e*e),t), 66, 4, (.72,.95), .04, .6, .05, 16)),
+ 'drift': lambda s: (sweep(s, 1, [(200,36),(228,40,234,66),(262,140,348,182)]), sweep(s, -1, [(200,36),(204,44,210,70),(258,144,350,182)]), point(s, 197, 84, 9), fine(s, lambda e,t: bez((212+e*14,36),(222+e*24,84),(206+e*38,138),(176+e*72,182-10*e*e+6*e),t), 26, 6, (.4,.75), .06, .4, -.05), stray(s, 1)),
+ 'arched': lambda s: (sides_(s, [(200,36),(224,42,232,72),(262,138,348,178)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*42,70),(200+e*56,120),(200+e*102,150+36*e*e),t), 44, 8, (.55,.88), .05, .55, .06)),
+ 'rounded': lambda s: (sides_(s, [(200,36),(224,42,232,74),(264,144,348,182)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*66,62),(200+e*106,140),(200+e*80,183-8*e*e),t), 46, 9, (.66,.92), .04, .6, -.08, 14)),
 }
-@many('try', list('abcdegh'))
-def try_(s, kind): TRY[kind](s); fly(s)
-@many('fringe', ['wispy','swept','parted','full','back','curly','crop'])
+@many('fringe', list(BANGS)+['swept','back','curly','crop'])
 def fringe(s, kind):
-    r = np.random.default_rng(12); fan = lambda x, x0, y0, y1, w, curl=0, **a: tress(s, (x0,y0), (x0+(x-x0)*.16,y0+(y1-y0)*.42), (x-curl*.4+(x-x0)*.02,y1-(y1-y0)*.34), (x+curl,y1), w, **a)
-    if kind == 'wispy':
-        # See-through bangs: slender strands that fan out from the crown and curl at their ends, between two soft sweeps.
-        crown_ = [(200,35),(174,36,164,58,168,86),(200,94,232,86),(236,58,226,36,200,35)]
-        lock(s, crown_, [([(200,36),(170,44,170,92)],[(200,36),(230,44,230,92)])], 60, 0, sheen=(.3,.7))
-        ends = np.linspace(-1,1,11)
-        for i in (0,10,2,8,4,6,1,9,3,7,5):
-            e = ends[i]+r.normal(0,.025); a = 1 if e > 0 else -1; x = 200+e*70; y = 178-abs(e)**2*17+r.uniform(-4,3); x0 = 200+e*27
-            b = e if i % 3 else e*.4-.5*a*(abs(e) < .5); tress(s, (x0,58), (x0+e*2,104), (x0+(x-x0)*.52,y-42), (x+b*13,y), 6.0-abs(e)*1.0, 8, .72, False, .3)
-        for e in r.uniform(-1,1,34):
-            x = 200+e*72; x0 = 200+e*28; y = 176-abs(e)**2*16+r.uniform(-9,8); s.strokes([[(x0,64),(x0+e*2,106,x0+(x-x0)*.5,y-42,x+e*13,y+3)]], DARK*.55, 1.15, .3, .85, (.2,.4), .3)
-        for k in (-1, 1): sweep(s, k, [(200,36),(224,48,227,74),(256,146,348,186)])
-        fly(s)
+    r = np.random.default_rng(12)
+    if kind in BANGS: BANGS[kind](s); fly(s)
     elif kind == 'swept':
         # One smooth fall of hair from a side parting.
         R = [(238,40),(320,20,362,96,356,214),(350,206),(338,166,300,150),(262,128,246,66),(238,40)]
@@ -281,19 +265,6 @@ def fringe(s, kind):
         for i, t in enumerate((.42,.52,.62,.72)):
             a = edge[int(len(edge)*t)]; s.strokes([[tuple(a),(a[0]-34,a[1]+14+i,a[0]-62-i*4,a[1]+18+i*5)]], DARK*.7, 1.4, .4, .8, (.3,.6), .3)
         edge = points([(246,60),(262,128,300,150),(338,166,352,204)], 2); s.strokes([edge, edge+np.array((0,1.4))], DARK*.5, 1.5, .5, .8, (.4,.2), .4); point(s, 243, 79, 7); fly(s)
-    elif kind == 'parted':
-        for k in (-1, 1): sweep(s, k, [(199,36),(204,76,232,118),(272,158,348,186)], 140)
-        fly(s)
-    elif kind == 'full':
-        # Rounded bangs in soft locks that turn under.
-        q = [(200,34),(92,28,38,92,46,212),(54,190,76,177),(136,166,200,166),(264,166,324,177),(346,190,354,212),(362,92,308,28,200,34)]
-        lock(s, q, [([(200,36),(64,38,50,206)],[(200,36),(194,90,196,166)]),([(200,36),(206,90,204,166)],[(200,36),(336,38,350,206)])], 150, 0)
-        low = lambda e: 168+abs(e)**2.2*14
-        for e in np.concatenate([np.linspace(-1,1,60)+r.normal(0,.012,60)]):
-            x = 200+e*130; L = r.uniform(3,9); s.strokes([[(x-e*3,low(e)-34),(x+e*3,low(e)-10,x-e*5,low(e)+L)]], DARK*(.6 if r.random() < .7 else 1.6), 2.2, .35, .85, (.4,.45), .3)
-        for e in (-.62,-.2,.31,.74):                              # Small partings where the forehead shows.
-            x = 200+e*130; n = 5*(1-abs(e)*.3); m = s.shape([(x-n,low(e)+12),(x+e*2,low(e)-6,x+e*6,low(e)-26),(x+n*.6,low(e)-6,x+n,low(e)+12),(x-n,low(e)+12)]); s.px *= (1-m*.95)[..., None]
-        fly(s)
     elif kind == 'back':
         q = [(200,32),(100,26,42,90,48,206),(56,150,96,116),(144,84,200,84),(256,84,304,116),(344,150,352,206),(358,90,300,26,200,32)]
         lock(s, q, [([(96,118),(56,150,50,204)],[(200,86),(170,40,120,44)]),([(200,86),(230,40,280,44)],[(304,118),(344,150,350,204)])], 70, 0, sheen=None)
@@ -572,7 +543,7 @@ def outfit(s, o):
             q = mirror(k,[(200,356),(224,340,240,312),(262,322,266,342),(240,362,200,356)]); blob(s, q, 0x4A5F7E, 1.6); s.strokes([mirror(k,[(206,352),(236,354,258,340)])], cream, 1.8, .3, .9, (0,0))
         bow(s, 200, 358, .55, 0xD66A72, 0)
 
-GREY = ('hair','fringe','try','sides','over','shaved','iris','head','neck','top','arms','hands','legs','tie')
+GREY = ('hair','fringe','sides','over','shaved','iris','head','neck','top','arms','hands','legs','tie')
 def make(name):
     f, args = PARTS[name]; s = Sheet(); f(s, *args)
     if name.split('-')[0] in GREY:

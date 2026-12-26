@@ -15,7 +15,7 @@ def person(names):
     for n in names:
         im = layer(*n) if isinstance(n, tuple) else layer(n); a = im[..., 3:]; out[..., :3] = im[..., :3]*a+out[..., :3]*(1-a); out[..., 3:] = a+out[..., 3:]*(1-a)
     return out
-def look(hair=0x2B2427, back='long', bangs='try-a', eyes='sparkly', skin=0xFBD9BD, iris=0x2A1A16, mouth='pout', top=0xE9A9A6, outfit='peach', tie=None, tint=0xF2A3B5, wear=(), arms=True):
+def look(hair=0x2B2427, back='long', bangs='fringe-wispy', eyes='sparkly', skin=0xFBD9BD, iris=0x2A1A16, mouth='pout', top=0xE9A9A6, outfit='peach', tie=None, tint=0xF2A3B5, wear=(), arms=True):
     H = lambda n: (n, hair, True); S = lambda n: (n, skin)
     names = [H('hair-'+back), S('neck'), ('top-knit',top), 'outfit-'+outfit, S('head-0'), 'blush','freckles','brows-soft','mouth-'+mouth,'white-'+eyes,(f'iris-{eyes}-together',iris,True),f'lids-{eyes}-together']
     if back not in ('curls','crop'): names.append(H('sides-long'))
@@ -49,14 +49,14 @@ def c_sideswept():
     put(c, look(bangs='fringe-swept', eyes='lashes', tie='clips', iris=0x3A2018, top=0xFFF4DE, outfit='sailor'), -44, 6, 600); return c
 @icon
 def d_matcha():
-    c = paper(0xCFE0EC); halo(c, 0xFFFFFF, .5); put(c, look(bangs='try-d', mouth='smile', tie='bow', tint=0xE27483, top=0x93C2A3, outfit='mint', arms=False), -24, -10, 560)
+    c = paper(0xCFE0EC); halo(c, 0xFFFFFF, .5); put(c, look(bangs='fringe-full', mouth='smile', tie='bow', tint=0xE27483, top=0x93C2A3, outfit='mint', arms=False), -24, -10, 560)
     c.draw([(136,414),(150,578,256,584),(362,578,376,414),(136,414)], 0xFFF6EA, width=4); c.draw(ellipse(256,414,240,56), 0xF0E4D2, width=4); c.wash(ellipse(256,417,210,40), 0xA5BE6A); c.pen([[(206,414),(250,402,300,416)],[(230,426),(270,434,306,424)]], 0xDCE8B4, 4); c.flower(256, 482, 30, 0xF4A9BA, 0xF1C35B)
     return c
 @icon
 def e_night():
     c = paper(0x5B6299); halo(c, 0x9DA3D6, .55); c.draw([(438,18),(392,30,394,72),(402,116,452,108),(424,96,418,66),(416,36,438,18)], 0xF7DE94, width=2.6)
     for x, y, r in ((52,56,12),(104,24,7),(26,150,8),(330,22,7),(484,150,9),(488,40,8),(24,280,8)): c.draw(around(x,y,r*1.7,8,.36), 0xFFF3C8, width=1.2)
-    put(c, look(bangs='try-h', top=0x7F86C0, outfit='night', tie='clips', tint=0xF7DE94), -44, 6, 600); return c
+    put(c, look(bangs='fringe-rounded', top=0x7F86C0, outfit='night', tie='clips', tint=0xF7DE94), -44, 6, 600); return c
 @icon
 def f_curls():
     c = paper(0xD9C6E6); halo(c, 0xFBF2FA, .6); r = c.rng
