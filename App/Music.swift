@@ -31,10 +31,9 @@ extension Tune: Codable {}
     /// `only` is the tune to repeat. Nil plays them all.
     func set(on: Bool, only: String?) {
         let known = Tune.all.contains { $0.id == only } ? only : nil
-        let change = known != self.only
         (self.on, self.only) = (on, known)
         guard on else { player?.pause(); return }
-        if let known, change || player == nil, playing?.id != known { load(Tune.all.first { $0.id == known }) }
+        if let known, playing?.id != known { load(Tune.all.first { $0.id == known }) }
         else if player == nil { load(Tune.all.randomElement()) }
         player?.numberOfLoops = known == nil ? 0 : -1
         player?.play()
