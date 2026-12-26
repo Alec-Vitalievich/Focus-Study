@@ -15,7 +15,7 @@ def person(names):
     for n in names:
         im = layer(*n) if isinstance(n, tuple) else layer(n); a = im[..., 3:]; out[..., :3] = im[..., :3]*a+out[..., :3]*(1-a); out[..., 3:] = a+out[..., 3:]*(1-a)
     return out
-def look(hair=0x2B2427, back='long', bangs='fringe-wispy', eyes='sparkly', skin=0xFBD9BD, iris=0x2A1A16, mouth='pout', top=0xE9A9A6, outfit='peach', tie=None, tint=0xF2A3B5, wear=(), arms=True):
+def look(hair=0x2B2427, back='long', bangs='fringe-airy', eyes='sparkly', skin=0xFBD9BD, iris=0x2A1A16, mouth='pout', top=0xE9A9A6, outfit='peach', tie=None, tint=0xF2A3B5, wear=(), arms=True):
     H = lambda n: (n, hair, True); S = lambda n: (n, skin)
     names = [H('hair-'+back), S('neck'), ('top-knit',top), 'outfit-'+outfit, S('head-0'), 'blush','freckles','brows-soft','mouth-'+mouth,'white-'+eyes,(f'iris-{eyes}-together',iris,True),f'lids-{eyes}-together']
     if back not in ('curls','crop'): names.append(H('sides-long'))
@@ -28,40 +28,47 @@ def put(c, im, x, y, w):
     r[..., :3] = q[..., :3]+r[..., :3]*(1-q[..., 3:]); r[..., 3:] = q[..., 3:]+r[..., 3:]*(1-q[..., 3:])
 def paper(color, seed=3): c = Canvas(512, 512, 2, seed, 0xFFFAF0); c.wash(box(-20,-20,552,552), color, wet=.45, grain=.12, edge=0, wob=0); return c
 def halo(c, color, a=.7): c.glow(256, 250, 520, 520, color, a)
-ICONS = {}
-def icon(f): ICONS[f.__name__] = f; return f
-@icon
-def a_starry(c=0xF7C3CB):
-    c = paper(c); halo(c, 0xFFEDE6, .6)
-    for x, y, r in ((44,60,30),(470,54,34),(30,196,18),(488,180,20),(120,24,16),(396,20,18)): c.flower(x, y, r, 0xFFF6F0, 0xF1C35B)
-    put(c, look(tie='bow'), -44, 6, 600); return c
-@icon
-def b_book():
-    c = paper(0xB9D3B4); halo(c, 0xF3F6DE, .6); put(c, look(arms=False, top=0xFFF4DE, outfit='sailor'), -34, -6, 580)
-    for k in (-1, 1): q = [(256,404),(256+k*110,352,256+k*240,386),(256+k*250,560),(256,570),(256,404)]; c.draw(shift(q,0,-10), 0xFFFBF0, width=3); c.draw(q, 0xE58A9A, width=4, wet=.35); c.pen([[(256+k*30,430),(256+k*120,392,256+k*214,416)]], 0xFFF3EA, 3, .4, .8)
-    c.pen([[(256,400),(256,520)]], INK, 4); c.flower(150, 462, 30, 0xFFF6F0, 0xF1C35B); c.flower(362, 462, 30, 0xFFF6F0, 0xF1C35B)
-    for k in (-1, 1): im = layer('hands-rest', 0xFBD9BD); im = np.concatenate([im[..., :3]*im[..., 3:], im[..., 3:]], 2); p = im[1200:1360, 455:575] if k < 0 else im[1200:1360, 625:745]; put(c, p, 256+k*200-44, 356, 88)
-    return c
-@icon
-def c_sideswept():
-    c = paper(0xF6DD9E); halo(c, 0xFFF8E2, .6)
-    for x, y, r in ((40,60,11),(474,70,13),(478,220,9),(30,214,9),(104,22,8),(414,22,9)): c.draw(around(x,y,r*1.9,8,.38), 0xFFFBEE, width=1.8)
-    put(c, look(bangs='fringe-swept', eyes='lashes', tie='clips', iris=0x3A2018, top=0xFFF4DE, outfit='sailor'), -44, 6, 600); return c
-@icon
-def d_matcha():
-    c = paper(0xCFE0EC); halo(c, 0xFFFFFF, .5); put(c, look(bangs='fringe-full', mouth='smile', tie='bow', tint=0xE27483, top=0x93C2A3, outfit='mint', arms=False), -24, -10, 560)
+def cup(c):
     c.draw([(136,414),(150,578,256,584),(362,578,376,414),(136,414)], 0xFFF6EA, width=4); c.draw(ellipse(256,414,240,56), 0xF0E4D2, width=4); c.wash(ellipse(256,417,210,40), 0xA5BE6A); c.pen([[(206,414),(250,402,300,416)],[(230,426),(270,434,306,424)]], 0xDCE8B4, 4); c.flower(256, 482, 30, 0xF4A9BA, 0xF1C35B)
+def background():
+    c = paper(0xF7C3CB); halo(c, 0xFFEDE6, .6)
+    for x, y, r in ((52,56,30),(462,50,34),(26,170,20),(490,164,22),(136,22,17),(376,18,19)): c.flower(x, y, r, 0xFFF9F4, 0xF1C35B)
     return c
-@icon
-def e_night():
-    c = paper(0x5B6299); halo(c, 0x9DA3D6, .55); c.draw([(438,18),(392,30,394,72),(402,116,452,108),(424,96,418,66),(416,36,438,18)], 0xF7DE94, width=2.6)
-    for x, y, r in ((52,56,12),(104,24,7),(26,150,8),(330,22,7),(484,150,9),(488,40,8),(24,280,8)): c.draw(around(x,y,r*1.7,8,.36), 0xFFF3C8, width=1.2)
-    put(c, look(bangs='fringe-rounded', top=0x7F86C0, outfit='night', tie='clips', tint=0xF7DE94), -44, 6, 600); return c
-@icon
-def f_curls():
-    c = paper(0xD9C6E6); halo(c, 0xFBF2FA, .6); r = c.rng
-    for x, y in ((40,64),(470,60),(28,220),(486,214),(250,16)): q = [(x,y+16),(x-26,y-2,x-14,y-14),(x-4,y-20,x,y-7),(x+4,y-20,x+14,y-14),(x+26,y-2,x,y+16)]; c.draw(q, 0xF08C9A, width=2)
-    put(c, look(back='curls', bangs='fringe-curly', eyes='inky', tie='bow', top=0x93C2A3, outfit='mint', skin=0xF9D9BC), -34, 10, 580); return c
-def run(n): c = ICONS[n](); p = np.clip(c.px[..., :3], 0, 1); Image.fromarray((p*255+.5).astype('uint8')).save(f'/tmp/w/icon-{n}.png'); return n
+def main():
+    c = background(); put(c, look(bangs='fringe-full', mouth='smile', tie='bow', tint=0xE27483, top=0x93C2A3, outfit='mint', arms=False), -24, -10, 560); cup(c); return c
+def save(c, path, size=1024): p = np.clip(c.px[..., :3], 0, 1); im = Image.fromarray((p*255+.5).astype('uint8')); (im if size == 1024 else im.resize((size,size), Image.LANCZOS)).save(path)
+
+# ---------- one for each kind of buddy, from the finished parts
+HAIRS = [0x2B2427, 0x5A3324, 0xC4552F, 0xE3B566, 0xC3CAD4, 0xEE9CB0, 0xB79AD6, 0x7FA9DB]      # The same as Look.iconHairs in the app.
+SKINS = [0xFBD9BD, 0xCF9161, 0x7A4630]
+CUTS = [f'{a}-{b}' for a in ('bob','long','tied') for b in ('airy','parted','drift','swept','full')]+['crop','shaved','curls','puffs','buns']
+SETS = OUT.parents[1]/'Icons.xcassets'
+def part_(name): return np.asarray(Image.open(OUT/f'{name}.png').convert('RGBA').resize((420,504), Image.BOX), 'float32')/255
+def over_(out, im): a = im[..., 3:]; out[..., :3] = im[..., :3]*a+out[..., :3]*(1-a); out[..., 3:] = a+out[..., 3:]*(1-a)
+def clear(draw):
+    """A layer of its own with nothing behind it."""
+    c = Canvas(512, 512, 2, 3); draw(c); p = c.px; return cv2.resize(np.clip(p,0,1), (384,384), interpolation=cv2.INTER_AREA)
+def cut_icons(cut):
+    import json
+    style, _, bangs = cut.partition('-'); hair = {'tied':'pigtails'}.get(style, style); bangs = bangs or {'crop':'crop','curls':'curly','puffs':'back','buns':'airy'}.get(style, '')
+    back = cv2.resize(np.clip(background().px[..., :3],0,1), (384,384), interpolation=cv2.INTER_AREA); front = clear(cup); n = 0
+    for h, color in enumerate(HAIRS):
+        H = lambda k: level(part_(k), color, True)
+        for t, skin in enumerate(SKINS):
+            S = lambda k: level(part_(k), skin, False); b = np.zeros((504,420,4), 'float32')
+            if style != 'shaved': over_(b, H('hair-'+hair))
+            for im in (S('neck'), level(part_('top-knit'), 0x93C2A3, False), part_('outfit-mint'), S('head-0'), part_('blush'), part_('freckles'), part_('brows-soft'), part_('mouth-smile'), part_('white-sparkly'), level(part_('iris-sparkly-together'), 0x2A1A16, True), part_('lids-sparkly-together')): over_(b, im)
+            if style == 'shaved': over_(b, H('shaved'))
+            else:
+                if style not in ('curls','crop'): over_(b, H('sides-long' if style in ('bob','long') else 'sides-thin'))
+                over_(b, H('fringe-'+bangs))
+            if style not in ('shaved','crop'): over_(b, level(part_('tie-bow'), 0xE27483, False))
+            y = -7; o = back.copy(); q = b[-y:-y+384, 18:18+384]; o = q[..., :3]*q[..., 3:]+o*(1-q[..., 3:]); o = front[..., :3]+o*(1-front[..., 3:])
+            im = Image.fromarray((np.clip(o,0,1)*255+.5).astype('uint8')); d = SETS/f'Buddy-{cut}-{h}-{t}.appiconset'; d.mkdir(parents=True, exist_ok=True); im = im.convert('RGB')
+            for k in (2, 3): im.resize((60*k,60*k), Image.LANCZOS).quantize(160, Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(d/f'{k}.png')
+            (d/'Contents.json').write_text(json.dumps({'images':[{'filename':f'{k}.png','idiom':'iphone','scale':f'{k}x','size':'60x60'} for k in (2,3)],'info':{'version':1,'author':'xcode'}})); n += 1
+    return n
 if __name__ == '__main__':
-    with Pool(4) as pool: print(pool.map(run, [n for n in ICONS if not sys.argv[1:] or n[0] in sys.argv[1:]]))
+    if sys.argv[1:] != ['set']: save(main(), OUT.parents[1]/'Assets.xcassets/AppIcon.appiconset/Petal.png')
+    SETS.mkdir(exist_ok=True); (SETS/'Contents.json').write_text('{"info":{"version":1,"author":"xcode"}}')
+    with Pool(4) as pool: print(sum(pool.map(cut_icons, CUTS, 1)), 'buddy icons')

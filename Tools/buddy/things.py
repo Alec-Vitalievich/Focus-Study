@@ -80,8 +80,7 @@ def _(c):
     with c.clip(ellipse(120,146,168,222)): c.glow(150, 190, 160, 150, 0xF7D9C8, .5); c.pen([[(70,150),(110,70)],[(88,176),(140,84)]], 0xFFFFFF, 9, .6, .8)
     c.flower(196, 44, 24, 0xF4B7C2); c.flower(222, 72, 16, 0xFBE3E6)
     c.draw(box(250, 298, 30, 48, 5), 0xE58AA0); c.draw(box(255, 282, 20, 18, 3), 0xF3D9A2); c.draw(ellipse(576, 340, 64, 26), 0xF4B7C2); c.draw(ellipse(576, 330, 64, 26), 0xFBE3E6); c.pen([[(520,340),(552,300)]], 0xA06A45, 5); c.draw(ellipse(556, 294, 26, 32, .6), 0xF1BFC7)
-@thing('tatamiBed', 800, 300)
-def _(c):
+def futon(c, pattern):
     # A thick futon on a flat tatami mat, under a plush blanket.
     mat = poly((104,92),(696,92),(790,282),(10,282)); c.draw(mat, STRAW, width=2); c.hatch(mat, 0x8F8450, 6, 0, 1.1, .45); c.pen([[(110,96),(20,278)],[(690,96),(780,278)]], 0x5F7A52, 10, .3)
     f = [(150,74),(400,58,650,74),(690,78,704,116),(738,204),(752,262,700,264),(400,274,100,264),(48,262,62,204),(96,116),(110,78,150,74)]; c.draw(f, 0xFFFAF0, wet=.3); c.pen([[(66,232),(400,250,734,232)]], 0xC9B5A2, 2, alpha=.7)
@@ -93,9 +92,18 @@ def _(c):
             for i in range(6): t, u = i/6, (i+1)/6; ax, bx = x0+(x1-x0)*t, x0+(x1-x0)*u; c.pen([[(ax,y0),((ax+bx)/2,y0+b,bx,y1)]], 0x9DB8D2, 2.4, dye=.2, alpha=.8)
         for i in range(1,6): t = i/6; c.pen([[(318+(690-318)*t,50),(290+(744-290)*t+10,150,284+(752-284)*t,278)]], 0x9DB8D2, 1.8, dye=.26, alpha=.55)
         for i in range(26): x, y = c.rng.uniform(296,740), c.rng.uniform(60,264); c.pen([[(x,y),(x+9,y+5,x+18,y)]], 0x9DB8D2, 1.6, dye=.78, alpha=.7)
-        for i, (x, y) in enumerate([(394,86),(520,82),(640,88),(362,146),(484,150),(608,146),(700,152),(420,208),(552,214),(676,210)]): c.flower(x, y, 15, 0xFFF6E6, 0xE9B64C, turn=i)
+        spots = [(394,86),(520,82),(640,88),(362,146),(484,150),(608,146),(700,152),(420,208),(552,214),(676,210)]
+        if pattern == 'checks':
+            for y in (56,104,152,200,248): c.wash(box(250,y,540,20), 0x9DB8D2, dye=.8, edge=.05, alpha=.75)
+            for i in range(9): x = 318+i*46; c.wash(poly((x,30),(x+20,30),(x+20+(x-520)*.16,296),(x+(x-520)*.16,296)), 0x9DB8D2, dye=.8, edge=.05, alpha=.6)
+        for i, (x, y) in enumerate(spots):
+            if pattern == 'flowers': c.flower(x, y, 15, 0xFFF6E6, 0xE9B64C, turn=i)
+            elif pattern == 'stars': c.draw(around(x, y, 16 if i % 2 else 12, 10, .45, i*.3-np.pi/2), 0xFFE9A8, width=1.4)
+            elif pattern == 'clouds': c.wash([(x-22,y+8),(x-28,y-6,x-12,y-8),(x-4,y-22,x+8,y-10),(x+26,y-12,x+24,y+8),(x-22,y+8)], 0xFFFFFF, wet=.1, wob=1)
     e = [(318,62),(300,60,292,92),(272,124,280,180),(258,226,290,258),(316,268,330,250),(306,214,320,176),(312,128,330,100),(336,78,318,62)]; c.draw(e, 0xFFF8EC, wet=.3)
 
+for name, pattern in (('tatamiBed','flowers'),('tatamiBed-stars','stars'),('tatamiBed-clouds','clouds'),('tatamiBed-checks','checks')):
+    thing(name, 800, 300)(lambda c, pattern=pattern: futon(c, pattern))
 @thing('seat', 520, 480)
 def _(c):
     A = 0x9CC5AB

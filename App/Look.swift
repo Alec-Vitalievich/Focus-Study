@@ -23,8 +23,8 @@ struct Look: Codable, Hashable {
         }
     }
     enum Fringe: String, Codable, CaseIterable {
-        case wispy, airy, parted, full, drift, swept, arched, rounded, back, curly, crop
-        var name: String { ["See-through", "Airy", "Curtain", "Full", "Drifting", "Side-swept", "Arched", "Rounded", "Swept back", "Curly", "Short"][Fringe.allCases.firstIndex(of: self)!] }
+        case airy, parted, drift, swept, full, back, curly, crop
+        var name: String { ["Airy", "Curtain", "Drifting", "Side-swept", "Full", "Swept back", "Curly", "Short"][Fringe.allCases.firstIndex(of: self)!] }
     }
     enum Eyes: String, Codable, CaseIterable {
         case sparkly, lashes, inky, sleepy, dot, happy
@@ -58,7 +58,7 @@ struct Look: Codable, Hashable {
     var brows = Brows.soft
     var mouth = Mouth.pout
     var hair = Hair.bob
-    var fringe = Fringe.wispy
+    var fringe = Fringe.airy
     var color: UInt32 = 0x5A3324
     /// The colour the ends of the hair are dipped in.
     var tips: UInt32?
@@ -136,6 +136,35 @@ extension Item {
 }
 
 extension Look {
+    /// The app icon that looks most like this buddy. iOS only shows icons that came with the app,
+    /// so Tools/buddy/icons.py draws one for each of these hairstyles, hair colours and skin tones.
+    var icon: String {
+        func nearest(_ color: UInt32, _ list: [UInt32]) -> Int {
+            func parts(_ v: UInt32) -> [Double] { [16, 8, 0].map { Double(v >> UInt32($0) & 255) } }
+            let mine = parts(color)
+            func distance(_ other: UInt32) -> Double { zip(mine, parts(other)).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) } }
+            return list.indices.min { distance(list[$0]) < distance(list[$1]) }!
+        }
+        let cut: String
+        switch hair {
+        case .crop, .shaved, .curls, .puffs, .buns: cut = hair.rawValue
+        case .bob: cut = "bob-" + bangs
+        case .braids, .pigtails, .pony: cut = "tied-" + bangs
+        default: cut = "long-" + bangs
+        }
+        return "Buddy-\(cut)-\(nearest(color, Look.iconHairs))-\(nearest(skin, Look.iconSkins))"
+    }
+    private var bangs: String {
+        switch fringe {
+        case .curly, .crop: return Fringe.airy.rawValue
+        case .back: return Fringe.parted.rawValue
+        default: return fringe.rawValue
+        }
+    }
+    static let iconHairs: [UInt32] = [0x2B2427, 0x5A3324, 0xC4552F, 0xE3B566, 0xC3CAD4, 0xEE9CB0, 0xB79AD6, 0x7FA9DB]
+    static let iconSkins: [UInt32] = [0xFBD9BD, 0xCF9161, 0x7A4630]
+    static let iconCuts = ["bob", "long", "tied"].flatMap { cut in [Fringe.airy, .parted, .drift, .swept, .full].map { "\(cut)-\($0.rawValue)" } } + ["crop", "shaved", "curls", "puffs", "buns"]
+
     /// Looks saved before 2.0.0 are numbers in shorter lists.
     private struct Before2: Decodable {
         var skin, face, eyes, hair, color, accessory: Int
@@ -149,7 +178,7 @@ extension Look {
             skin = pick([0xFCE7D8, 0xF9D3B4, 0xE5AE82, 0xB5774B, 0x98593B, 0x5C3426], old.skin)
             face = Look.faces.indices.contains(old.face) ? old.face : 0
             eyes = pick([.sparkly, .happy, .lashes, .dot], old.eyes)
-            (hair, fringe) = pick([(.bob, .wispy), (.crop, .crop), (.buns, .parted), (.waves, .parted), (.curls, .curly), (.shaved, .crop)], old.hair)
+            (hair, fringe) = pick([(.bob, .airy), (.crop, .crop), (.buns, .parted), (.waves, .parted), (.curls, .curly), (.shaved, .crop)], old.hair)
             color = pick([0x39313C, 0x784332, 0xB9633B, 0xEBC77C, 0xEE9CB0, 0x8F729F, 0x4F7792, 0xEFE3CC], old.color)
             blossom = old.accessory == 1
             glasses = old.accessory == 2

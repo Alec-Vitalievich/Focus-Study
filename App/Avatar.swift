@@ -3,7 +3,7 @@ import Accelerate
 
 /// What a buddy is doing. The arms and hands are drawn apart from the body, so a table can go between them.
 enum Pose: String {
-    case rest, writeA, writeB, hold, wave, stand, stepA, stepB
+    case rest, writeA, writeB, hold, wave, sit, stand, stepA, stepB
     var arms: String {
         switch self {
         case .hold, .wave: return rawValue
@@ -14,6 +14,7 @@ enum Pose: String {
     var hands: String {
         switch self {
         case .stand, .stepA, .stepB: return "down"
+        case .sit: return "rest"
         default: return rawValue
         }
     }
@@ -52,11 +53,14 @@ struct Tint: Hashable {
     var color: UInt32
     var kind = Kind.soft
     fileprivate var tables: [[UInt8]] {
-        let line: UInt32 = kind == .hair ? 0x0E0605 : 0x4A1D16, mark: UInt32 = kind == .hair ? 0xFFE0C4 : 0xFFF8EE
-        let deep = kind == .hair ? 0.12 : 0.18, pale = kind == .hair ? 0.45 : 0.35
-        return [16, 8, 0].map { shift in
-            func part(_ v: UInt32) -> Double { Double(v >> UInt32(shift) & 255) }
-            let middle = part(color), dark = middle * deep + part(line) * (1 - deep), light = middle * pale + part(mark) * (1 - pale)
+        func parts(_ v: UInt32) -> [Double] { [16, 8, 0].map { Double(v >> UInt32($0) & 255) } }
+        let own = parts(color), line = parts(kind == .hair ? 0x2A120B : 0x4A1D16), mark = parts(kind == .hair ? 0xFFE0C4 : 0xFFF8EE)
+        // Fair hair gets softer lines, so it doesn’t look muddy.
+        let light = (0.3 * own[0] + 0.59 * own[1] + 0.11 * own[2]) / 255
+        let keep = kind == .hair ? 0.12 + 0.5 * pow(light, 1.6) : 0.18, pale = kind == .hair ? 0.45 : 0.35
+        let depth = (1 - keep) * (kind == .hair ? 0.45 + keep : 1)
+        return (0..<3).map { n in
+            let middle = own[n], dark = middle * keep + line[n] * depth, light = middle * pale + mark[n] * (1 - pale)
             return (0...255).map { level in
                 let g = Double(level) / 255
                 return UInt8(min(255, max(0, (g < 0.5 ? dark + (middle - dark) * g * 2 : middle + (light - middle) * (g - 0.5) * 2).rounded())))
@@ -119,7 +123,7 @@ struct Tint: Hashable {
         default: hair("hair-" + look.hair.rawValue)
         }
         if let legs {
-            let step = legs.walking ? legs.rawValue : "stand"
+            let step = legs.walking ? legs.rawValue : "sit"
             add("legs-" + step, skin)
             add("shoes-" + step)
         }
@@ -162,14 +166,14 @@ struct Tint: Hashable {
     // MARK: Furniture and rooms
 
     /// Something painted, with its own colour or another. Pictures that can be recoloured have a second, grey layer.
-    func thing(_ name: String, color: UInt32? = nil, width: CGFloat) -> UIImage {
+    func thing(_ name: String, color: UInt32? = nil, width: CGFloat, folder: String = "Things") -> UIImage {
         let pixels = Int(width * UIScreen.main.scale)
-        let size = pixels <= 160 ? 160 : pixels <= 420 ? 420 : 4000
-        let key = Key(ThingKey(name: name, color: color, width: size))
+        let size = pixels <= 160 ? 160 : pixels <= 420 ? 420 : pixels <= 1000 ? 1000 : 4000
+        let key = Key(ThingKey(name: folder + "/" + name, color: color, width: size))
         if let ready = pictures.object(forKey: key) { return ready }
-        guard let whole = load("Things/" + name, width: size) else { return UIImage() }
+        guard let whole = load("\(folder)/\(name)", width: size) else { return UIImage() }
         var picture = UIImage(cgImage: whole)
-        if let color, let grey = load("Things/\(name)-tint", width: size) {
+        if let color, let grey = load("\(folder)/\(name)-tint", width: size) {
             picture = draw(width: whole.width, height: whole.height) { context, frame in
                 context.draw(whole, in: frame)
                 if let cloth = self.colour(grey, Tint(color: color)) { context.draw(cloth, in: frame) }
@@ -213,7 +217,7 @@ struct Tint: Hashable {
         let key = "\(name)|\(width)" as NSString
         if let ready = layers.object(forKey: key) { return ready }
         let parts = name.split(separator: "/")
-        guard let url = Bundle.main.url(forResource: String(parts[1]), withExtension: "png", subdirectory: "Artwork/" + parts[0]),
+        guard let url = ["png", "jpg"].lazy.compactMap({ Bundle.main.url(forResource: String(parts[1]), withExtension: $0, subdirectory: "Artwork/" + parts[0]) }).first,
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let full = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         // The greys are levels, not light, so they must not be converted on the way in.
@@ -263,8 +267,86 @@ struct Picture: View {
     let name: String
     var color: UInt32?
     let width: CGFloat
-    init(_ name: String, color: UInt32? = nil, width: CGFloat) { self.name = name; self.color = color; self.width = width }
+    var folder = "Things"
+    init(_ name: String, color: UInt32? = nil, width: CGFloat, folder: String = "Things") {
+        (self.name, self.color, self.width, self.folder) = (name, color, width, folder)
+    }
     var body: some View {
-        Image(uiImage: Painter.shared.thing(name, color: color, width: width)).resizable().scaledToFit().frame(width: width).accessibilityHidden(true)
+        Image(uiImage: Painter.shared.thing(name, color: color, width: width, folder: folder)).resizable().scaledToFit().frame(width: width).accessibilityHidden(true)
+    }
+}
+
+/// Someone in a room or in town, moving a little.
+struct Buddy: View {
+    enum Doing: Equatable { case idle, writing, reading, resting }
+    enum Mood: Equatable { case wave, cheer, snack(Item) }
+    var look: Look
+    var layer: Avatar.Layer
+    var doing = Doing.idle
+    var mood: Mood?
+    /// What they have during a break.
+    var treat: Item?
+    /// Keeps everyone from blinking together.
+    var seed = 0.0
+    var still = false
+    let width: CGFloat
+
+    private struct Moment { var pose = Pose.rest, expression = Avatar.Expression.usual, gaze = Look.Gaze.together, lift = 0.0, holding: String?, asleep = false }
+    private func moment(_ t: Double) -> Moment {
+        var now = Moment()
+        let u = still ? 1 : t + seed * 1.7
+        if !still {
+            if u.truncatingRemainder(dividingBy: 4.6) < 0.16 { now.expression = .blink }
+            now.gaze = [.together, .left, .ahead, .right, .together, .down][Int(u / 2.2) % 6]
+            now.lift = sin(u * 1.7) * 0.006
+        }
+        var having = doing == .resting ? treat : nil
+        if case .snack(let item) = mood { having = item }
+        switch mood {
+        case .wave: now.pose = .wave; now.expression = .happy
+        case .cheer: now.expression = .happy; now.lift = still ? 0 : -abs(sin(u * 7)) * 0.03
+        default:
+            if let having {
+                if having == .nap { now.expression = .rest; now.asleep = true }
+                else {
+                    now.pose = .hold
+                    now.holding = having.id
+                    if !still && u.truncatingRemainder(dividingBy: 7) < 3.6 && Int(u * 3) % 2 == 0 { now.expression = .chew }
+                }
+            } else if doing == .writing {
+                now.gaze = .down
+                now.pose = u.truncatingRemainder(dividingBy: 9) > 7.6 ? .rest : Int(u * 4) % 2 == 0 ? .writeA : .writeB
+            } else if doing == .reading {
+                now.gaze = .down
+                now.pose = .hold
+                now.holding = "storybook"
+            }
+        }
+        return now
+    }
+    private func size(_ name: String) -> (width: Double, middle: Double) {
+        switch name {
+        case "dango": return (0.2, 396)
+        case "taiyaki": return (0.32, 404)
+        case "berryMilk": return (0.18, 398)
+        case "ramen": return (0.36, 406)
+        case "storybook": return (0.56, 400)
+        default: return (0.26, 404)
+        }
+    }
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.12, paused: still)) { frame in
+            let now = moment(frame.date.timeIntervalSinceReferenceDate)
+            ZStack {
+                Avatar(look: look, layer: layer, pose: layer == .whole && now.pose == .rest ? .sit : now.pose, expression: now.expression, gaze: now.gaze, width: width)
+                if layer != .body {
+                    if let name = now.holding {
+                        let (part, middle) = size(name)
+                        Picture(name, width: width * part).offset(y: width * (middle - 240) / 400)
+                    }
+                    if now.asleep { Picture("dream", width: width * 0.2).offset(x: width * 0.42, y: -width * 0.42) }
+                }
+            }.offset(y: layer == .front && mood != .cheer ? 0 : now.lift * width)
+        }.frame(width: width, height: width * Avatar.ratio)
     }
 }

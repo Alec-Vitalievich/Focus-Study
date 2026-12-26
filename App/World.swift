@@ -162,7 +162,7 @@ struct Regular: Identifiable, Equatable {
             $0.tie = .headband; $0.tieColor = 0xE8B64C; $0.outfit = .berry
         },
         .init(id: "ren", name: "Ren", hello: "Good to see you.", working: "Slow and steady.", resting: "Look at that sky.") {
-            $0.hair = .pony; $0.fringe = .wispy; $0.color = 0xC4552F; $0.iris = 0x4F8A4B; $0.mouth = .open; $0.outfit = .indigo
+            $0.hair = .pony; $0.fringe = .airy; $0.color = 0xC4552F; $0.iris = 0x4F8A4B; $0.mouth = .open; $0.outfit = .indigo
         },
         .init(id: "odette", name: "Odette", hello: "Bonjour!", working: "Pliés after this page.", resting: "Up on your toes!") {
             $0.skin = 0xFCE7D8; $0.hair = .long; $0.color = 0xEBC77C; $0.eyes = .lashes; $0.iris = 0x4A7FB5; $0.mouth = .smile; $0.tie = .ribbons; $0.outfit = .peach
@@ -224,6 +224,9 @@ struct Placed: Codable, Equatable, Identifiable {
     var spot: Spot
     var flipped: Bool?
     var on: Item?
+    /// One of the item’s `styles`, unless it’s the first.
+    var style: String?
+    var picture: String { style.map { "\(item.id)-\($0)" } ?? item.id }
     var id: Item { item }
 }
 
@@ -286,6 +289,10 @@ extension Item {
         default: return 0.09
         }
     }
+    /// Patterns to choose from. The first is the one it came with.
+    var styles: [(name: String, id: String?)] {
+        self == .tatamiBed ? [("Flowers", nil), ("Stars", "stars"), ("Clouds", "clouds"), ("Checks", "checks")] : []
+    }
     var canRecolour: Bool { kind == .furniture }
     /// The first is the way it was painted.
     static let tints: [(name: String, color: UInt32)] = [("Original", 0), ("Rose", 0xD98A94), ("Sage", 0x93AD86), ("Sky", 0x8AA9C6), ("Honey", 0xDDB061),
@@ -323,7 +330,8 @@ extension Profile {
     /// Puts something down. A small thing dropped over a table top stays on it, and moves with it.
     mutating func place(_ item: Item, at spot: Spot) {
         guard owned.contains(item), item.kind == .furniture || item.kind == .desktop else { return }
-        var next = Placed(item: item, spot: Profile.settle(spot, item), flipped: placed(item)?.flipped)
+        var next = placed(item) ?? Placed(item: item, spot: spot)
+        (next.spot, next.on) = (Profile.settle(spot, item), nil)
         if item.zone == .small {
             // The table nearest the front wins.
             for host in decor.sorted(by: { standing($0).spot.y > standing($1).spot.y }) where host.item != item && host.on == nil {
