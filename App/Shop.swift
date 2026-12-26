@@ -113,7 +113,7 @@ struct Shop: View {
             }.padding(.vertical, 12).padding(.horizontal, 6).frame(maxWidth: .infinity).tile()
                 .overlay(alignment: .topTrailing) {
                     if item.canRecolour {
-                        Image(systemName: "paintpalette.fill").font(.round(13)).foregroundStyle(Color.malt).padding(11).accessibilityLabel("Comes in many colors")
+                        Image(systemName: "paintpalette.fill").font(.round(13)).foregroundStyle(Color.malt).padding(11).accessibilityLabel("Comes in many colours")
                     }
                 }
         }.disabled(owned && purchasingOnly).accessibilityIdentifier("item-" + item.id)

@@ -74,19 +74,19 @@ struct Wardrobe: View {
     }
     @ViewBuilder private var eyes: some View {
         choices("Style", Look.Eyes.allCases, \.name, \.eyes)
-        colors("Eye color", Look.irises, $look.iris)
+        colors("Eye colour", Look.irises, $look.iris)
         choices("Looking", Look.Gaze.allCases, \.name, \.gaze)
         if look.gaze == .around { Hint("Your buddy’s eyes wander around the room.") }
     }
     @ViewBuilder private var hair: some View {
         choices("Style", Look.Hair.allCases, \.name, \.hair)
         if look.hair != .shaved { choices("Bangs", Look.Fringe.allCases, \.name, \.fringe) }
-        colors("Hair color", Look.hairs, $look.color)
+        colors("Hair colour", Look.hairs, $look.color)
         optional("Dipped ends", Look.hairs, $look.tips, start: 0xEE9CB0)
     }
     @ViewBuilder private var extras: some View {
         tiles("In your hair", [nil] + Look.Tie.allCases.map { $0 }, name: { $0?.name ?? "None" }, chosen: look.tie) { $0.tie = $1 }
-        if look.tie != nil { colors("Ribbon color", Look.ribbons, $look.tieColor) }
+        if look.tie != nil { colors("Ribbon colour", Look.ribbons, $look.tieColor) }
         VStack(spacing: 12) {
             Toggle("Glasses", isOn: $look.glasses)
             Toggle("Blossom", isOn: $look.blossom)
@@ -97,7 +97,7 @@ struct Wardrobe: View {
     }
     @ViewBuilder private var clothes: some View {
         tiles("Outfit", Item.allCases.filter { $0.kind == .outfit && studio.data.owned.contains($0) }, name: \.details.name, chosen: look.outfit) { $0.outfit = $1 }
-        optional("Dye it another color", Look.dyes, $look.dye, start: look.outfit.fabric)
+        optional("Dye it another colour", Look.dyes, $look.dye, start: look.outfit.fabric)
         Hint("Find more outfits, including the sakura kimono, in the shop.")
     }
 
@@ -131,14 +131,14 @@ struct Wardrobe: View {
     /// Colours to tap, then any colour at all.
     private func colors(_ title: String, _ list: [(name: String, color: UInt32)], _ value: Binding<UInt32>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
+            if !title.isEmpty { Text(title) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 2)], spacing: 2) {
                 ForEach(list, id: \.name) { choice in
                     let on = value.wrappedValue == choice.color
                     Button { value.wrappedValue = choice.color } label: { Swatch(color: choice.color, on: on) }
                         .accessibilityLabel(choice.name).accessibilityAddTraits(on ? .isSelected : [])
                 }
-                ColorPicker("Any color", selection: Binding(get: { Color(hex: value.wrappedValue) }, set: { value.wrappedValue = $0.hex }), supportsOpacity: false)
+                ColorPicker("Any colour", selection: Binding(get: { Color(hex: value.wrappedValue) }, set: { value.wrappedValue = $0.hex }), supportsOpacity: false)
                     .labelsHidden().frame(width: 44, height: 46)
             }
         }

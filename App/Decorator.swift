@@ -18,9 +18,9 @@ struct Decorator: View {
     }
     var body: some View {
         Page(title: "Decorate", icon: "petal", unsaved: changed, pinned: AnyView(room)) {
-            if let selected { controls(selected) } else { Hint("Drag anything to move it. Tap it to change its color.") }
+            if let selected { controls(selected) } else { Hint("Drag anything to move it. Tap it to change its colour.") }
             PickerBar(labels: ["Furniture", "Desk things", "Walls"], index: $tab)
-            if tab == 2 { tints("Wall color", draft.wall) { draft.wall = $0 } } else { tray(tab == 0 ? .furniture : .desktop) }
+            if tab == 2 { tints("Wall colour", draft.wall) { draft.wall = $0 } } else { tray(tab == 0 ? .furniture : .desktop) }
         }
         .safeAreaInset(edge: .bottom) {
             Action(title: "Save room", symbol: "checkmark") {
@@ -132,7 +132,7 @@ struct Decorator: View {
                     }
                 }
             }
-            if item.canRecolour { tints("Color", draft.paint[item.id] ?? 0) { draft.paint[item.id] = $0 == 0 ? nil : $0 } }
+            if item.canRecolour { tints("Colour", draft.paint[item.id] ?? 0) { draft.paint[item.id] = $0 == 0 ? nil : $0 } }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).tile()
     }
     private func change(_ item: Item, _ edit: (inout Placed) -> Void) {

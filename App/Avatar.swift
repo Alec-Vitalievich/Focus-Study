@@ -25,7 +25,7 @@ enum Pose: String {
 /// A buddy, made of pencil and watercolour layers that are coloured in here.
 /// The picture is 400 wide and 480 tall. The table edge meets it at 438, and shoes stand at 474.
 struct Avatar: View {
-    enum Layer: String { case portrait, body, front, whole }
+    enum Layer: String { case portrait, body, front, whole, hands }
     enum Expression: String { case usual, blink, rest, chew, happy }
     var look: Look
     var layer = Layer.portrait
@@ -106,8 +106,11 @@ struct Tint: Hashable {
         let key = Key(BuddyKey(look: avatar.look, layer: avatar.layer, pose: avatar.pose, expression: avatar.expression, gaze: gaze, width: width))
         if let ready = pictures.object(forKey: key) { return ready }
         var stack = [Layer]()
-        if avatar.layer != .front { stack += body(avatar.look, avatar.expression, gaze, legs: avatar.layer == .whole ? avatar.pose : nil) }
-        if avatar.layer != .body { stack += front(avatar.look, avatar.pose) }
+        if avatar.layer == .hands {
+            stack = [Layer(name: "hands-" + avatar.pose.hands, tint: Tint(color: avatar.look.skin))]
+        }
+        if ![.front, .hands].contains(avatar.layer) { stack += body(avatar.look, avatar.expression, gaze, legs: avatar.layer == .whole ? avatar.pose : nil) }
+        if ![.body, .hands].contains(avatar.layer) { stack += front(avatar.look, avatar.pose) }
         let picture = paint(stack, width: width, height: width * 6 / 5)
         pictures.setObject(picture, forKey: key, cost: width * width * 24 / 5)
         return picture
@@ -326,12 +329,12 @@ struct Buddy: View {
     }
     private func size(_ name: String) -> (width: Double, middle: Double) {
         switch name {
-        case "dango": return (0.2, 396)
-        case "taiyaki": return (0.32, 404)
-        case "berryMilk": return (0.18, 398)
-        case "ramen": return (0.36, 406)
-        case "storybook": return (0.56, 400)
-        default: return (0.26, 404)
+        case "onigiri": return (0.28, 372)
+        case "matcha": return (0.29, 382)
+        case "dango": return (0.24, 374)
+        case "berryMilk": return (0.22, 370)
+        case "storybook": return (0.5, 392)
+        default: return (0.34, 382)
         }
     }
     var body: some View {
@@ -343,6 +346,8 @@ struct Buddy: View {
                     if let name = now.holding {
                         let (part, middle) = size(name)
                         Picture(name, width: width * part).offset(y: width * (middle - 240) / 400)
+                        // The hands go round it.
+                        Avatar(look: look, layer: .hands, pose: now.pose, width: width)
                     }
                     if now.asleep { Picture("dream", width: width * 0.2).offset(x: width * 0.42, y: -width * 0.42) }
                 }

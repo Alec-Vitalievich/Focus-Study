@@ -78,7 +78,7 @@ struct Home: View {
                 }
             }
             .frame(width: w, height: h)
-            }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea()
+            }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea().modifier(ClearTop())
         }
         .font(.round(16)).foregroundStyle(Color.cocoa).tint(.rose).buttonStyle(Bounce())
         .onReceive(ticks) { _ in if phase == .active { studio.check() } }
@@ -178,6 +178,13 @@ struct Home: View {
             }
             .padding(.horizontal, inset).padding(.top, top + 7).padding(.bottom, bottom + 12)
         }
+    }
+}
+
+/// iOS 26 blurs whatever scrolls under the status bar, which would smudge the painted room.
+private struct ClearTop: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectHidden(true, for: .all) } else { content }
     }
 }
 

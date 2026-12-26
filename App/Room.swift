@@ -203,14 +203,14 @@ struct Room: View {
             ZStack(alignment: .topLeading) {
                 RoomScene(data: data, width: width, people: people, moods: moods, lit: lit, outlook: outlook, taps: taps, still: still)
                     .contentShape(Rectangle()).onTapGesture { withAnimation(.snappy) { talk = nil } }
-                    .overlay { targets(width, height) }
+                    .overlay { targets(width, height, lowest: h - bottom - 4 - origin.y) }
                     .offset(x: origin.x, y: origin.y)
                 if !still && data.petals {
                     Floating(drift: data.drifts.contains(data.drift) ? data.drift : .petals).allowsHitTesting(false)
                 }
                 if let talk {
                     bubble(talk).fixedSize(horizontal: false, vertical: true).frame(width: min(250, w - 40))
-                        .position(x: min(w - 135, max(135, origin.x + talk.spot.x * width)), y: max(top + 62, min(h - bottom - 70, origin.y + talk.spot.y * height - 52)))
+                        .position(place(talk, width, height, origin, w, h))
                         .transition(.scale(scale: 0.8).combined(with: .opacity)).id(talk.id)
                 }
             }
@@ -238,6 +238,15 @@ struct Room: View {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); hour = .now }
         }
     }
+    /// Above what was tapped, but never over your buddy’s face.
+    private func place(_ talk: Talk, _ width: CGFloat, _ height: CGFloat, _ origin: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
+        let half: CGFloat = talk.person == nil ? 38 : 60, mine = data.sitting, size = mine.width * width
+        let head = CGRect(x: origin.x + mine.x * width - size * 0.36, y: origin.y + mine.y * height - size * (mine.upon ? 1.15 : 1.02), width: size * 0.72, height: size * 0.76)
+        let x = min(w - 135, max(135, origin.x + talk.spot.x * width)), highest = top + half, lowest = h - bottom - half + 34
+        func clear(_ y: CGFloat) -> Bool { !CGRect(x: x - 125, y: y - half, width: 250, height: half * 2).intersects(head) && (highest...max(highest, lowest)).contains(y) }
+        let usual = max(highest, min(lowest, origin.y + talk.spot.y * height - half + 8))
+        return CGPoint(x: x, y: [usual, head.minY - half - 4, head.maxY + half + 4].first(where: clear) ?? (talk.spot.y < mine.y - 0.1 ? highest : lowest))
+    }
     /// Where the room’s top left corner goes, so that no edge comes into view.
     private func corner(_ width: CGFloat, _ height: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
         let mine = data.sitting
@@ -247,7 +256,7 @@ struct Room: View {
 
     // MARK: Things to tap
 
-    @ViewBuilder private func targets(_ width: CGFloat, _ height: CGFloat) -> some View {
+    @ViewBuilder private func targets(_ width: CGFloat, _ height: CGFloat, lowest: CGFloat) -> some View {
         ZStack {
             if data.place == .bedroom {
                 spotButton("Window", id: "window", x: 0.5 * width, y: 0.265 * height, w: 0.26 * width, h: 0.32 * height) {
@@ -270,11 +279,13 @@ struct Room: View {
                     if let someone = people[seat.id] {
                         head(someone.name, id: "person-" + someone.id, at, width, height) { greet(someone, at) }
                     } else if seat.id != data.seat && data.current == nil {
+                        // Chairs at the bottom edge keep their button above the place name.
+                        let usual = at.y * height - at.width * width * 0.34, y = (0..<60).contains(usual - lowest + 16) ? lowest - 16 : usual
                         Button { sit(seat.id) } label: {
                             Label("Sit", systemImage: "plus").font(.round(at.width > 0.14 ? 14 : 12, .heavy)).foregroundStyle(Color.rose)
                                 .padding(.horizontal, 10).frame(height: at.width > 0.14 ? 30 : 25).floating().frame(minWidth: 44, minHeight: 44)
                         }.accessibilityLabel("Sit in seat \(seat.id + 1)").accessibilityIdentifier("seat-\(seat.id)")
-                            .position(x: at.x * width, y: at.y * height - at.width * width * 0.34)
+                            .position(x: at.x * width, y: y)
                             // Above the heads in the front row, which would take the tap.
                             .zIndex(1)
                     }
