@@ -152,8 +152,10 @@ struct Decorator: View {
                 let on = draft.floor == floor
                 Button { withAnimation(.snappy) { draft.floor = floor } } label: {
                     VStack(spacing: 5) {
-                        Picture(floor.picture, color: Item.tint(draft.floorColour), width: 210, folder: "Scenes")
-                            .frame(maxWidth: .infinity).frame(height: 50).clipShape(RoundedRectangle(cornerRadius: 10))
+                        // The picture is wider than the tile, so it must not decide how wide the tile is.
+                        Color.clear.frame(height: 50)
+                            .overlay { Picture(floor.picture, color: Item.tint(draft.floorColour), width: 210, folder: "Scenes") }
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
                         Text(floor.title).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
                     }.padding(7).tile(on, radius: 16)
                 }.accessibilityLabel(floor.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(floor.picture)

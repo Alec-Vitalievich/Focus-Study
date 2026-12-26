@@ -159,7 +159,7 @@ import XCTest
         shot("Room with tiles")
     }
     /// Colours and patterns can be tried on something that isn’t yours yet.
-    func testPreviewBeforeBuying() {
+    func testPreviewBeforeBuying() throws {
         open("rich")
         tap("Shop")
         tap("Furniture")
@@ -173,9 +173,13 @@ import XCTest
             if item == "sofa" {
                 tap("Sage")
                 shot("Preview, sofa in sage")
-                tap("Close")
+                // The shop behind has a button with the same name, so this takes the one in front.
+                let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+                try XCTUnwrap(close).tap()
+                XCTAssertTrue(app.buttons["buy"].waitForNonExistence(timeout: 4), "The preview is still open")
             }
         }
+        XCTAssertTrue(app.staticTexts["Canopy bed"].exists)
         tap("buy")
         shot("Bought")
         tap("Put in My Room")
@@ -203,6 +207,7 @@ import XCTest
         sleep(1)
         shot("Focusing, hello")
         tap("Pause")
+        sleep(1)
         shot("Paused")
         tap("Resume")
         tap("End session")
