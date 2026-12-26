@@ -32,14 +32,19 @@ enum Item: String, Codable, CaseIterable, Identifiable {
     case pumpkins, toadstool, maple, beret
     case snowglobe, twinkle, snowflake, earmuffs
     case goldStar, trophy, moonrobe
+    // Added in 2.0.0.
+    case lowTable, tatamiBed, kotatsu, wallShelf, makeupTable, chest, floorCushion, rug, foldingScreen, paperLamp
+    case onigiri, matcha, dango, taiyaki, berryMilk, ramen, nap
 
     var id: String { rawValue }
-    enum Kind: String, CaseIterable { case desktop = "Desk", furniture = "Furniture", outfit = "Clothes", extra = "Extras" }
+    enum Kind: String, CaseIterable { case desktop = "Desk", furniture = "Furniture", outfit = "Clothes", extra = "Extras", treat = "Treats" }
     var kind: Kind {
         switch self {
         case .books, .mug, .lamp, .bunny, .sakura, .fish, .shelf, .kitten, .flowers,
              .globe, .moon, .tulips, .melon, .pumpkins, .snowglobe, .trophy: return .desktop
-        case .nightstand, .seat, .cabinet, .bookcase, .blossomTree, .surfboard, .toadstool, .twinkle: return .furniture
+        case .nightstand, .seat, .cabinet, .bookcase, .blossomTree, .surfboard, .toadstool, .twinkle,
+             .lowTable, .tatamiBed, .kotatsu, .wallShelf, .makeupTable, .chest, .floorCushion, .rug, .foldingScreen, .paperLamp: return .furniture
+        case .onigiri, .matcha, .dango, .taiyaki, .berryMilk, .ramen, .nap: return .treat
         case .ears, .headphones, .stars, .crown, .straw, .beret, .earmuffs, .goldStar: return .extra
         default: return .outfit
         }
@@ -94,6 +99,23 @@ enum Item: String, Codable, CaseIterable, Identifiable {
         case .goldStar: return ("Golden star", 0)
         case .trophy: return ("Study trophy", 0)
         case .moonrobe: return ("Moonlight robe", 0)
+        case .lowTable: return ("Low study table", 0)
+        case .tatamiBed: return ("Tatami bed", 160)
+        case .kotatsu: return ("Kotatsu", 180)
+        case .wallShelf: return ("Wall shelf", 90)
+        case .makeupTable: return ("Make-up table", 170)
+        case .chest: return ("Step chest", 150)
+        case .floorCushion: return ("Floor cushion", 40)
+        case .rug: return ("Round rug", 70)
+        case .foldingScreen: return ("Folding screen", 130)
+        case .paperLamp: return ("Paper floor lamp", 80)
+        case .onigiri: return ("Onigiri", 50)
+        case .matcha: return ("Matcha", 40)
+        case .dango: return ("Dango", 60)
+        case .taiyaki: return ("Taiyaki", 70)
+        case .berryMilk: return ("Strawberry milk", 60)
+        case .ramen: return ("Ramen", 100)
+        case .nap: return ("Little nap", 80)
         }
     }
     /// Streak gifts can’t be bought.
@@ -157,10 +179,10 @@ struct StreakGift: Equatable {
                       StreakGift(days: 30, item: .trophy), StreakGift(days: 60, coins: 400), StreakGift(days: 100, item: .moonrobe)]
 }
 
+/// The four places furniture could go before 2.0.0. Only old saves use them.
 enum Slot: String, Codable, CaseIterable, Identifiable {
     case left = "Desk left", right = "Desk right", floor = "Floor left", corner = "Floor right"
     var id: String { rawValue }
-    var kind: Item.Kind { self == .left || self == .right ? .desktop : .furniture }
 }
 
 struct Subject: Identifiable, Codable, Equatable {
@@ -251,7 +273,20 @@ struct Profile: Codable {
     var place = Place.bedroom
     var balance = 120
     var owned = Set(Item.allCases.filter(\.free))
-    var setup: [Slot: Item] = [.left: .books, .right: .mug]
+    /// Everything standing in My Room.
+    var decor = Profile.firstRoom
+    /// The colour chosen for each piece of furniture, as a position in `Item.tints`.
+    var paint: [String: Int] = [:]
+    /// The colour of My Room’s walls, as a position in `Item.tints`.
+    var wall = 0
+    /// The furniture your buddy uses in My Room. Without a choice, it’s the one nearest the front.
+    var roomSeat: Item?
+    /// The seat you chose in each place, by the place’s name.
+    var seats: [String: Int] = [:]
+    /// What your buddy has during a break.
+    var treat: Item?
+    /// Focus sessions finished beside each person in town.
+    var met: [String: Int] = [:]
     var subjects = [Subject(name: "Math", color: Subject.palette[0]),
                     Subject(name: "Reading", color: Subject.palette[2]),
                     Subject(name: "Writing", color: Subject.palette[1])]
@@ -290,13 +325,6 @@ struct Profile: Codable {
         owned.insert(item)
         return true
     }
-    mutating func put(_ item: Item?, in slot: Slot) {
-        if let item {
-            guard item.kind == slot.kind, owned.contains(item) else { return }
-            setup = setup.filter { $0.value != item }
-        }
-        setup[slot] = item
-    }
     mutating func begin(at now: Date, seconds: Double? = nil, companion: String? = nil) {
         guard current == nil else { return }
         let duration = seconds ?? Double(minutes * 60)
@@ -326,6 +354,7 @@ struct Profile: Codable {
             let entry = Entry(id: run.id, subject: run.subject, spans: run.spans, coins: reward)
             goal = goalMet(by: entry, calendar: calendar)
             history.append(entry)
+            if run.earnedTime + 0.01 >= run.duration { for person in neighbours(at: now) { met[person.id, default: 0] += 1 } }
         }
         return Receipt(run: run, coins: reward, goal: goal)
     }
@@ -449,7 +478,18 @@ extension Profile {
         try c.read(.name, into: &name)
         try c.read(.look, into: &look)
         try c.read(.place, into: &place)
-        try c.read(.setup, into: &setup)
+        owned.formUnion(Item.allCases.filter(\.free))
+        try c.read(.paint, into: &paint)
+        try c.read(.wall, into: &wall)
+        try c.read(.seats, into: &seats)
+        try c.read(.treat, into: &treat)
+        try c.read(.met, into: &met)
+        if let room = try c.decodeIfPresent([Placed].self, forKey: .decor) {
+            decor = room
+            roomSeat = try c.decodeIfPresent(Item.self, forKey: .roomSeat)
+        } else if let setup = try decoder.container(keyedBy: Before2.self).decodeIfPresent([Slot: Item].self, forKey: .setup) {
+            decor = Profile.moved(setup)
+        }
         try c.read(.mode, into: &mode)
         try c.read(.focusMinutes, into: &focusMinutes)
         try c.read(.breakMinutes, into: &breakMinutes)
@@ -466,6 +506,8 @@ extension Profile {
     }
 }
 
+private enum Before2: String, CodingKey { case setup }
+
 extension KeyedDecodingContainer {
     /// Leaves the default in place when an older save doesn’t have the key.
     func read<T: Decodable>(_ key: Key, into value: inout T) throws {
@@ -477,15 +519,16 @@ extension KeyedDecodingContainer {
 struct Backup: Codable {
     static let kind = "PetalStudy.backup"
     var format = Backup.kind
-    var version = 1
+    /// Version 2 can hold things that apps before 2.0.0 don’t know.
+    var version = 2
     var profile: Profile
 
     enum Problem: LocalizedError {
         case notABackup, newer, damaged
         var errorDescription: String? {
             switch self {
-            case .notABackup: return "This isn’t a Petal Study backup."
-            case .newer: return "This backup was made by a newer version. Update Petal Study before restoring it."
+            case .notABackup: return "This isn’t a Benkyo Buddy backup."
+            case .newer: return "This backup was made by a newer version. Update Benkyo Buddy before restoring it."
             case .damaged: return "This backup is damaged and can’t be restored."
             }
         }
@@ -493,7 +536,7 @@ struct Backup: Codable {
     static func read(_ bytes: Data) throws -> Profile {
         struct Header: Decodable { var format: String; var version: Int }
         guard let header = try? JSONDecoder().decode(Header.self, from: bytes), header.format == kind else { throw Problem.notABackup }
-        guard header.version == 1 else { throw Problem.newer }
+        guard (1...2).contains(header.version) else { throw Problem.newer }
         guard var p = try? JSONDecoder().decode(Backup.self, from: bytes).profile, p.usable else { throw Problem.damaged }
         // A running timer, app blocking and iCloud sharing belong to the old device.
         p.current = nil
@@ -508,7 +551,10 @@ extension Profile {
         subjects.contains { $0.id == selected } && Set(subjects.map(\.id)).count == subjects.count &&
         Set(history.map(\.id)).count == history.count && history.allSatisfy { $0.coins >= 0 && $0.spans.allSatisfy { $0.duration >= 0 } } &&
         balance >= 0 && savedSeconds >= 0 && (1...240).contains(focusMinutes) && (1...240).contains(breakMinutes) &&
-        setup.allSatisfy { $0.value.kind == $0.key.kind && owned.contains($0.value) } &&
+        decor.allSatisfy { owned.contains($0.item) && [.desktop, .furniture].contains($0.item.kind) && $0.spot.x.isFinite && $0.spot.y.isFinite } &&
+        Set(decor.map(\.item)).count == decor.count && decor.allSatisfy { thing in
+            thing.on == nil || decor.contains { $0.item == thing.on && $0.on == nil && $0.item.top != nil }
+        } &&
         goals.allSatisfy { (0...1440).contains($0.minutes) } && zip(goals, goals.dropFirst()).allSatisfy { $0.from < $1.from }
     }
 }

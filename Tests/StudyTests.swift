@@ -6,7 +6,9 @@ func checkSaves() throws {
     let old = try Data(contentsOf: file)
     let p = try JSONDecoder().decode(Profile.self, from: old)
     precondition(p.name == "Fern" && p.look.hair == 2 && p.look.outfit == .mint && p.place == .library)
-    precondition(p.balance == 270 && p.owned.contains(.lamp) && p.setup == [.left: .lamp, .right: .mug])
+    precondition(p.balance == 270 && p.owned.isSuperset(of: [.lamp, .lowTable]) && p.decor.map(\.item) == [.lowTable, .lamp, .mug])
+    // The two desk places became two places on the study table.
+    precondition(p.decor[1].on == .lowTable && p.decor[1].spot.x < 0 && p.decor[2].spot.x > 0 && p.seats.isEmpty && p.treat == nil)
     precondition(p.subject.name == "Reading" && p.subjects[2].archived && p.history[0].coins == 20 && p.savedSeconds == 10)
     precondition(p.mode == .rest && p.focusMinutes == 45 && p.breakMinutes == 10 && p.current?.earnedTime == 100)
     precondition(p.blocking && p.alerts && !p.petals && p.music && p.sharing)
@@ -22,7 +24,7 @@ func checkSaves() throws {
     precondition(recent.goals == [Goal(from: Date(timeIntervalSinceReferenceDate: 800020800), minutes: 30),
                                   Goal(from: Date(timeIntervalSinceReferenceDate: 800193600), minutes: 0)] && recent.usable)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 23)
+    precondition(Mirror(reflecting: p).children.count == 29)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -41,7 +43,12 @@ func checkBackup() throws {
     var p = Profile()
     p.balance = 500
     precondition(p.buy(.lamp))
-    p.put(.lamp, in: .left)
+    p.place(.lamp, at: Spot(x: 0.42, y: 0.8))
+    p.wall = 3
+    p.paint = ["lowTable": 2]
+    p.seats = ["Tea": 5]
+    p.met = ["sol": 4]
+    p.roomSeat = .lowTable
     p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
     _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
@@ -50,7 +57,8 @@ func checkBackup() throws {
     p.setGoal(30, at: Date(timeIntervalSinceReferenceDate: 0))
     p.setGoal(45, at: Date(timeIntervalSinceReferenceDate: 400000))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
-    precondition(back.balance == p.balance && back.owned == p.owned && back.setup == p.setup && back.subjects == p.subjects)
+    precondition(back.balance == p.balance && back.owned == p.owned && back.decor == p.decor && back.subjects == p.subjects)
+    precondition(back.wall == 3 && back.paint == p.paint && back.seats == p.seats && back.met == p.met && back.roomSeat == .lowTable)
     precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && !back.sharing && !back.blocking)
     precondition(p.goals.count == 2 && back.goals == p.goals)
     for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
@@ -58,7 +66,7 @@ func checkBackup() throws {
         wrong.goals = goals
         precondition(isRejected(Backup(profile: wrong)))
     }
-    precondition(isRejected(Backup(version: 2, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
+    precondition(isRejected(Backup(version: 3, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
     var broken = p
     broken.selected = UUID()
     precondition(isRejected(Backup(profile: broken)))
@@ -109,7 +117,7 @@ func checkLook() throws {
 
 func checkShop() throws {
     // Every item has a place in the shop: free, for sale, in one seasonal set, or a gift.
-    precondition(Set(Item.allCases.filter(\.free)) == [.books, .mug, .peach, .mint, .blue])
+    precondition(Set(Item.allCases.filter(\.free)) == [.books, .mug, .peach, .mint, .blue, .lowTable])
     let sets = Season.allCases.flatMap(\.items)
     precondition(Set(sets).count == 16 && sets.allSatisfy { $0.gift == nil && !$0.free })
     for season in Season.allCases { precondition(Set(season.items.map(\.kind)).count == 4 && season.items.allSatisfy { $0.season == season }) }
@@ -141,10 +149,10 @@ func checkShop() throws {
     precondition(p.open(StreakGift.all[1], streak: week) && p.owned.contains(.goldStar) && !p.open(StreakGift.all[2], streak: week))
     p.look.extra = .goldStar
     p.drift = .fireflies
-    p.put(.melon, in: .left)
-    p.put(.surfboard, in: .floor)
+    p.place(.melon, at: Spot(x: 0.4, y: 0.8))
+    p.place(.surfboard, at: Spot(x: 0.2, y: 0.7))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
-    precondition(back.gifts == [3, 7] && back.drift == .fireflies && back.look == p.look && back.owned == p.owned && back.setup == p.setup)
+    precondition(back.gifts == [3, 7] && back.drift == .fireflies && back.look == p.look && back.owned == p.owned && back.decor == p.decor && back.treat == p.treat)
     precondition(back.waitingGifts(week).isEmpty)
 }
 
@@ -338,10 +346,10 @@ func checkGoals() {
         }
         precondition(p.balance == 128)
         precondition(p.buy(.nightstand) && !p.buy(.nightstand) && !p.buy(.kitten))
-        p.put(.nightstand, in: .floor)
-        p.put(.nightstand, in: .corner)
-        p.put(.kitten, in: .left)
-        precondition(p.setup[.floor] == nil && p.setup[.corner] == .nightstand && p.setup[.left] == .books)
+        p.place(.nightstand, at: Spot(x: 0.2, y: 0.8))
+        p.place(.nightstand, at: Spot(x: 0.8, y: 0.8))
+        p.place(.kitten, at: Spot(x: 0.5, y: 0.8))
+        precondition(p.decor.filter { $0.item == .nightstand }.map(\.spot) == [Spot(x: 0.8, y: 0.8)] && p.placed(.kitten) == nil)
         p.minutes = 0
         precondition(p.minutes == 1)
         p.minutes = 241
@@ -352,6 +360,7 @@ func checkGoals() {
         checkGoals()
         try checkShop()
         checkText()
-        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
+        try checkWorld()
+        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
     }
 }
