@@ -275,6 +275,8 @@ struct Room: View {
                                 .padding(.horizontal, 10).frame(height: at.width > 0.14 ? 30 : 25).floating().frame(minWidth: 44, minHeight: 44)
                         }.accessibilityLabel("Sit in seat \(seat.id + 1)").accessibilityIdentifier("seat-\(seat.id)")
                             .position(x: at.x * width, y: at.y * height - at.width * width * 0.34)
+                            // Above the heads in the front row, which would take the tap.
+                            .zIndex(1)
                     }
                 }
             }
