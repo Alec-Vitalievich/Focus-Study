@@ -74,7 +74,7 @@ The UI tests run from **Product → Test** in Xcode using isolated preview state
 The standalone logic checks run from this directory on a Mac with Swift installed.
 
 ```sh
-swiftc App/AppLook.swift App/Domain.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
+swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
 /tmp/petal-study-tests
 ```
 

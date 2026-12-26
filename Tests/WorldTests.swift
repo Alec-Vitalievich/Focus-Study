@@ -41,6 +41,19 @@ func checkWorld() throws {
     _ = p.finish(at: moment.addingTimeInterval(30))
     precondition(p.met == [friend.id: 1])
 
+    // Looks. Older ones were numbers, and each number still means the same style.
+    let old = try JSONDecoder().decode(Look.self, from: Data(#"{"skin":5,"face":2,"eyes":1,"hair":4,"color":4,"accessory":3,"outfit":"kimono","extra":"ears"}"#.utf8))
+    precondition(old.skin == 0x5C3426 && old.face == 2 && old.eyes == .happy && old.hair == .curls && old.fringe == .curly && old.color == 0xEE9CB0)
+    precondition(old.tie == .bow && !old.glasses && !old.blossom && old.outfit == .kimono && old.extra == .ears && old.gaze == .together)
+    let early = try JSONDecoder().decode(Look.self, from: Data(#"{"hair":"waves"}"#.utf8))
+    precondition(early.hair == .waves && early.skin == Look().skin && early.tips == nil)
+    for _ in 0..<40 {
+        let look = Look.surprise(from: [.peach, .sailor])
+        let copy = try JSONDecoder().decode(Look.self, from: JSONEncoder().encode(look))
+        precondition(copy == look && [.peach, .sailor].contains(look.outfit))
+    }
+    for person in Regular.all { precondition(person.look.gaze == .together && person.look.outfit.kind == .outfit) }
+
     // My Room.
     p = Profile()
     precondition(p.usable && p.homeSeat?.item == .lowTable)

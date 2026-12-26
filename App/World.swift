@@ -78,17 +78,44 @@ struct Regular: Identifiable, Equatable {
     let resting: String
 
     static let all: [Regular] = [
-        .init(id: "sol", name: "Sol", look: Look(skin: 3, eyes: 0, hair: 4, color: 0, accessory: 0, outfit: .mint), hello: "Shall we study?", working: "One page at a time.", resting: "Let’s stretch!"),
-        .init(id: "yuki", name: "Yuki", look: Look(skin: 0, eyes: 2, hair: 2, color: 3, accessory: 0, outfit: .blue), hello: "Oh! Hello!", working: "Shh, nearly done.", resting: "Is it snack time?"),
-        .init(id: "hana", name: "Hana", look: Look(skin: 1, eyes: 0, hair: 0, color: 0, accessory: 1, outfit: .kimono), hello: "Lovely to see you.", working: "You’re doing well.", resting: "Tea tastes better together."),
-        .init(id: "theo", name: "Theo", look: Look(skin: 2, eyes: 3, hair: 1, color: 1, accessory: 2, outfit: .honey), hello: "This seat’s cosy.", working: "I love this chapter.", resting: "I read too fast again."),
-        .init(id: "amara", name: "Amara", look: Look(skin: 5, eyes: 2, hair: 3, color: 0, accessory: 3, outfit: .berry), hello: "Hi, study buddy!", working: "We’ve got this.", resting: "Tell me what you learnt!"),
-        .init(id: "ren", name: "Ren", look: Look(skin: 1, eyes: 0, hair: 1, color: 0, accessory: 0, outfit: .indigo), hello: "Good to see you.", working: "Slow and steady.", resting: "Look at that sky."),
-        .init(id: "odette", name: "Odette", look: Look(skin: 0, eyes: 2, hair: 2, color: 1, accessory: 3, outfit: .peach), hello: "Bonjour!", working: "Pliés after this page.", resting: "Up on your toes!"),
-        .init(id: "noor", name: "Noor", look: Look(skin: 3, eyes: 0, hair: 3, color: 1, accessory: 1, outfit: .sailor), hello: "You came!", working: "Five more minutes.", resting: "Deep breath in."),
-        .init(id: "otis", name: "Otis", look: Look(skin: 4, eyes: 3, hair: 5, color: 0, accessory: 2, outfit: .blue), hello: "Room for one more!", working: "Quiet is nice.", resting: "That was a good one."),
-        .init(id: "wren", name: "Wren", look: Look(skin: 2, eyes: 1, hair: 0, color: 2, accessory: 0, outfit: .honey), hello: "Hey there!", working: "Pencil’s flying!", resting: "Shall we get dango?")
+        .init(id: "sol", name: "Sol", hello: "Shall we study?", working: "One page at a time.", resting: "Let’s stretch!") {
+            $0.skin = 0xB5774B; $0.hair = .curls; $0.fringe = .curly; $0.color = 0x2E2629; $0.iris = 0x7A4A2A; $0.mouth = .grin; $0.outfit = .mint
+        },
+        .init(id: "yuki", name: "Yuki", hello: "Oh! Hello!", working: "Shh, nearly done.", resting: "Is it snack time?") {
+            $0.skin = 0xFCE7D8; $0.hair = .halfup; $0.fringe = .full; $0.color = 0xB9C2CF; $0.eyes = .sleepy; $0.iris = 0x4A7FB5; $0.outfit = .snowflake
+        },
+        .init(id: "hana", name: "Hana", hello: "Lovely to see you.", working: "You’re doing well.", resting: "Tea tastes better together.") {
+            $0.fringe = .swept; $0.color = 0x2E2629; $0.eyes = .lashes; $0.tie = .clips; $0.outfit = .kimono
+        },
+        .init(id: "theo", name: "Theo", hello: "This seat’s cosy.", working: "I love this chapter.", resting: "I read too fast again.") {
+            $0.skin = 0xE5AE82; $0.hair = .crop; $0.fringe = .crop; $0.color = 0x784332; $0.eyes = .dot; $0.mouth = .smile; $0.glasses = true; $0.outfit = .stripes
+        },
+        .init(id: "amara", name: "Amara", hello: "Hi, study buddy!", working: "We’ve got this.", resting: "Tell me what you learnt!") {
+            $0.skin = 0x5C3426; $0.hair = .ringlets; $0.fringe = .back; $0.color = 0x2E2629; $0.iris = 0x7A4A2A; $0.mouth = .grin; $0.freckles = false
+            $0.tie = .headband; $0.tieColor = 0xE8B64C; $0.outfit = .berry
+        },
+        .init(id: "ren", name: "Ren", hello: "Good to see you.", working: "Slow and steady.", resting: "Look at that sky.") {
+            $0.hair = .pony; $0.fringe = .wispy; $0.color = 0xC4552F; $0.iris = 0x4F8A4B; $0.mouth = .open; $0.outfit = .indigo
+        },
+        .init(id: "odette", name: "Odette", hello: "Bonjour!", working: "Pliés after this page.", resting: "Up on your toes!") {
+            $0.skin = 0xFCE7D8; $0.hair = .long; $0.color = 0xEBC77C; $0.eyes = .lashes; $0.iris = 0x4A7FB5; $0.mouth = .smile; $0.tie = .ribbons; $0.outfit = .peach
+        },
+        .init(id: "noor", name: "Noor", hello: "You came!", working: "Five more minutes.", resting: "Deep breath in.") {
+            $0.skin = 0xCF9161; $0.hair = .braids; $0.fringe = .parted; $0.color = 0x39313C; $0.iris = 0x4F8A4B; $0.mouth = .smile; $0.tie = .ribbons; $0.tieColor = 0xC9414F
+            $0.outfit = .cardigan
+        },
+        .init(id: "otis", name: "Otis", hello: "Room for one more!", working: "Quiet is nice.", resting: "That was a good one.") {
+            $0.skin = 0x7A4630; $0.hair = .shaved; $0.color = 0x2E2629; $0.eyes = .dot; $0.mouth = .smile; $0.glasses = true; $0.freckles = false; $0.outfit = .honey
+        },
+        .init(id: "wren", name: "Wren", hello: "Hey there!", working: "Pencil’s flying!", resting: "Shall we get dango?") {
+            $0.hair = .waves; $0.fringe = .swept; $0.color = 0xEE9CB0; $0.tips = 0xB79AD6; $0.iris = 0x7B57A8; $0.mouth = .cat; $0.outfit = .cloud
+        }
     ]
+    private init(id: String, name: String, hello: String, working: String, resting: String, dress: (inout Look) -> Void) {
+        var look = Look()
+        dress(&look)
+        (self.id, self.name, self.look, self.hello, self.working, self.resting) = (id, name, look, hello, working, resting)
+    }
     /// People move around every two hours. Your own seat is always yours.
     static func seated(in place: Place, at date: Date, mine: Int?) -> [Int: Regular] {
         let visit = Int((date.timeIntervalSinceReferenceDate / 7200).rounded(.down))

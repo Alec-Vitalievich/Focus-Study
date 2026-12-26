@@ -5,7 +5,7 @@ func checkSaves() throws {
     let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Saves/1.0.0.json")
     let old = try Data(contentsOf: file)
     let p = try JSONDecoder().decode(Profile.self, from: old)
-    precondition(p.name == "Fern" && p.look.hair == 2 && p.look.outfit == .mint && p.place == .library)
+    precondition(p.name == "Fern" && p.look.hair == .buns && p.look.fringe == .parted && p.look.outfit == .mint && p.place == .library)
     precondition(p.balance == 270 && p.owned.isSuperset(of: [.lamp, .lowTable]) && p.decor.map(\.item) == [.lowTable, .lamp, .mug])
     // The two desk places became two places on the study table.
     precondition(p.decor[1].on == .lowTable && p.decor[1].spot.x < 0 && p.decor[2].spot.x > 0 && p.seats.isEmpty && p.treat == nil)

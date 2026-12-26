@@ -14,13 +14,6 @@ enum Place: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-struct Look: Codable, Equatable {
-    var skin = 1, face = 0, eyes = 0, hair = 0, color = 1, accessory = 1
-    var outfit: Item = .peach
-    /// Something from the shop, worn as well as the accessory.
-    var extra: Item?
-}
-
 enum Item: String, Codable, CaseIterable, Identifiable {
     case books, mug, lamp, bunny, sakura, fish, shelf, kitten, flowers
     case nightstand, seat, cabinet, bookcase
