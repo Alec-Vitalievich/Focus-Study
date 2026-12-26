@@ -210,6 +210,51 @@ def sweep(s, k, inner, n=110):
     for i in range(4):                                          # A few strands leave the edge and curl back to it.
         a = edge[int(len(edge)*(.42+i*.09))]; b = edge[-1]+np.array((-k*(2+i*4), 6+i*6)); c = (a+b)/2+np.array((-k*(5+i*1.5), 8+i*2))
         s.strokes([[tuple(a),(*c,*b)]], DARK*.7, 1.4, .4, .8, (.3,.6), .3)
+def fine(s, P, n, seed=3, gaps=(.35,.75), ragged=.05, tip=.42, hook=.07, loose=10, drop=0):
+    """Bangs made of slender strands that lie side by side. P(e, t) gives the point at t (root 0, tip 1) of the strand that
+    starts at e (-1 to 1). Each narrows to a fine, curved end, so slivers of skin open up between them."""
+    r = np.random.default_rng(seed); m = 60; t = np.linspace(0, 1, m); d = 1/n
+    es = np.clip(np.linspace(-1+d,1-d,n)+r.normal(0,.22*d,n), -1, 1); order = r.permutation(n)
+    def ribbon(e, wide, start, end, bend):
+        T = t*end; u = e+bend*np.clip(T-.55,0,1)**2*4
+        C = np.array([P(a, b) for a, b in zip(u, T)]); G = np.gradient(C, axis=0); N = np.stack([-G[:,1], G[:,0]], 1)/np.maximum(np.hypot(G[:,0],G[:,1]),1e-6)[:, None]
+        h = np.array([np.hypot(*(np.array(P(e+d,b))-np.array(P(e-d,b))))/2 for b in T])*wide; k = np.clip((t-start)/(1-start), 0, 1)
+        return C, N, h*(1-(1-tip)*k**.8)*np.clip((1-t)*7+.10, 0, 1)**.7
+    for i in order:
+        if r.random() < drop: continue
+        e = es[i]; C, N, h = ribbon(e, r.uniform(1.08,1.3), r.uniform(*gaps), 1-ragged*r.random(), np.sign(e)*hook*r.uniform(.4,1.4)+r.normal(0,.5*d))
+        q = np.concatenate([C+N*h[:, None], (C-N*h[:, None])[::-1]]); mk = s.shape([tuple(p) for p in q]+[tuple(q[0])]); s.lay(rgb(.41+r.uniform(-.04,.03)), mk*(.88+.12*s.p.tooth))
+        keep = s.clip; s.clip = np.clip(cv2.GaussianBlur(mk, (0,0), .7*s.p.s)*1.8, 0, 1); f = lambda o, a=0, b=m: (C+N*(h*o)[:, None])[a:b]
+        s.strokes([f(-.92), f(.92)], DARK*.5, 1.25, .35, .85, (.3,.2), .15)
+        s.strokes([f(o) for o in (-.4,.1,.5)], DARK*.62, 1.15, .4, .75, (.3,.3), .15); s.strokes([f(r.uniform(-.6,.6), r.integers(4,16), r.integers(38,56)) for _ in range(2)], MID*1.08, 1.2, .5, .8, (.4,.5), .15)
+        s.strokes([f(r.uniform(-.7,.7), r.integers(10,16), r.integers(25,34)) for _ in range(2)], LIGHT, 1.4, .55, .8, (.5,.5), .15); s.clip = keep
+    s.strokes([ribbon(e, 1, .5, r.uniform(.95,1.05), r.normal(0,1.6*d))[0][int(m*r.uniform(.2,.5)):] for e in r.uniform(-1,1,loose)], DARK*.5, 1.0, .3, .9, (.3,.6), .2)
+def bez(a, b, c, d, t): return tuple(a[i]*(1-t)**3+3*b[i]*t*(1-t)**2+3*c[i]*t*t*(1-t)+d[i]*t**3 for i in (0,1))
+def stray(s, k, n=5, y=150):
+    """Long loose hairs that leave the side of the face."""
+    r = s.rng
+    s.strokes([[(200+k*r.uniform(40,60),96+r.uniform(-8,8)),(200+k*r.uniform(84,100),y+r.uniform(-8,10),200+k*r.uniform(140,160),y+r.uniform(22,50))] for _ in range(n)], DARK*.5, 1.0, .35, .85, (.4,.5), .3)
+def point(s, x, y, w=13):
+    """Closes the top of a parting to a soft point."""
+    q = [(x-w,y-34),(x+w,y-34),(x+w*.7,y-12,x,y),(x-w*.7,y-12,x-w,y-34)]; m = s.wobble(s.shape(q), 1); s.lay(rgb(.43), m); keep = s.clip; s.clip = m
+    s.strokes([[(x+o*w,y-36),(x+o*w*.3,y-14,x+o*2,y)] for o in np.linspace(-.9,.9,5)], DARK*.7, 1.2, .5, .6, (0,.4), .2); s.clip = keep
+def sides_(s, inner):
+    for k in (-1, 1): sweep(s, k, inner); stray(s, k, 4)
+OPEN_ = [(200,36),(212,44,220,74),(252,144,348,182)]
+def beside(s, x, w, n=3, **a):
+    """The few strands between the bangs and the side of the hair."""
+    for k in (-1, 1): fine(s, lambda e,t,k=k: bez((200+k*(18+4*e),40),(200+k*(24+6*e),88),(200+k*(x-26+8*e),138),(200+k*(x+w*e),174-3*e),t), n, 20+k, (.3,.5), .1, loose=2, **a)
+TRY = {
+ 'a': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*27,78),(200+e*31,132),(200+e*57,179-8*e*e),t), 24)),
+ 'b': lambda s: (sides_(s, OPEN_), fine(s, lambda e,t: bez((200+e*9,36),(200+e*26,78),(200+e*46,130),(200+e*74,181-14*e*e),t), 22, 5, (.32,.55), .12, .26, .08, 14, .1)),
+ 'c': lambda s: [sweep(s, k, [(200,36),(206,60,214,84),(244,146,348,182)]) for k in (-1,1)]+[point(s, 200, 77, 4)]+[fine(s, lambda e,t,k=k: bez((200+k*(6+5*e),38),(200+k*(16+12*e),92),(200+k*(40+22*e),158-12*e),(200+k*(112+14*e),172-9*e),t), 10, 4+k, (.5,.8), .10, .3, .02, 4) for k in (-1,1)],
+ 'd': lambda s: (cap(s), fine(s, lambda e,t: bez((200+e*16,35),(200+e*98,48),(200+e*126,120),(200+e*122,176+5*e*e),t), 66, 4, (.72,.95), .04, .6, .05, 16)),
+ 'e': lambda s: (sweep(s, 1, [(200,36),(228,40,234,66),(262,140,348,182)]), sweep(s, -1, [(200,36),(204,44,210,70),(258,144,350,182)]), point(s, 197, 84, 9), fine(s, lambda e,t: bez((212+e*14,36),(222+e*24,84),(206+e*38,138),(176+e*72,182-10*e*e+6*e),t), 26, 6, (.4,.75), .06, .4, -.05), stray(s, 1)),
+ 'g': lambda s: (sides_(s, [(200,36),(224,42,232,72),(262,138,348,178)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*42,70),(200+e*56,120),(200+e*102,150+36*e*e),t), 44, 8, (.55,.88), .05, .55, .06)),
+ 'h': lambda s: (sides_(s, [(200,36),(224,42,232,74),(264,144,348,182)]), fine(s, lambda e,t: bez((200+e*10,36),(200+e*66,62),(200+e*106,140),(200+e*80,183-8*e*e),t), 46, 9, (.66,.92), .04, .6, -.08, 14)),
+}
+@many('try', list('abcdegh'))
+def try_(s, kind): TRY[kind](s); fly(s)
 @many('fringe', ['wispy','swept','parted','full','back','curly','crop'])
 def fringe(s, kind):
     r = np.random.default_rng(12); fan = lambda x, x0, y0, y1, w, curl=0, **a: tress(s, (x0,y0), (x0+(x-x0)*.16,y0+(y1-y0)*.42), (x-curl*.4+(x-x0)*.02,y1-(y1-y0)*.34), (x+curl,y1), w, **a)
@@ -235,7 +280,7 @@ def fringe(s, kind):
         s.strokes([edge, edge+np.array((.4,1.6)), edge+np.array((0,-2))], DARK*.5, 1.6, .5, .8, (.4,.2), .4)
         for i, t in enumerate((.42,.52,.62,.72)):
             a = edge[int(len(edge)*t)]; s.strokes([[tuple(a),(a[0]-34,a[1]+14+i,a[0]-62-i*4,a[1]+18+i*5)]], DARK*.7, 1.4, .4, .8, (.3,.6), .3)
-        edge = points([(246,60),(262,128,300,150),(338,166,352,204)], 2); s.strokes([edge, edge+np.array((0,1.4))], DARK*.5, 1.5, .5, .8, (.4,.2), .4); fly(s)
+        edge = points([(246,60),(262,128,300,150),(338,166,352,204)], 2); s.strokes([edge, edge+np.array((0,1.4))], DARK*.5, 1.5, .5, .8, (.4,.2), .4); point(s, 243, 79, 7); fly(s)
     elif kind == 'parted':
         for k in (-1, 1): sweep(s, k, [(199,36),(204,76,232,118),(272,158,348,186)], 140)
         fly(s)
@@ -527,7 +572,7 @@ def outfit(s, o):
             q = mirror(k,[(200,356),(224,340,240,312),(262,322,266,342),(240,362,200,356)]); blob(s, q, 0x4A5F7E, 1.6); s.strokes([mirror(k,[(206,352),(236,354,258,340)])], cream, 1.8, .3, .9, (0,0))
         bow(s, 200, 358, .55, 0xD66A72, 0)
 
-GREY = ('hair','fringe','sides','over','shaved','iris','head','neck','top','arms','hands','legs','tie')
+GREY = ('hair','fringe','try','sides','over','shaved','iris','head','neck','top','arms','hands','legs','tie')
 def make(name):
     f, args = PARTS[name]; s = Sheet(); f(s, *args)
     if name.split('-')[0] in GREY:
