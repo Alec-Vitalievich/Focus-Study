@@ -1,341 +1,198 @@
 import SwiftUI
 
+/// The town as a painted map. Tap a street or a building and your buddy walks there.
 struct Town: View {
-    @EnvironmentObject var studio: Studio
-    @Environment(\.dismiss) var dismiss
-    var body: some View {
-        Page(title: "Study spots", icon: "Town") {
-            ForEach(Place.allCases) { place in
-                let selected = studio.data.place == place
-                Button {
-                    studio.data.place = place
-                    dismiss()
-                } label: {
-                    ZStack(alignment: .bottomLeading) {
-                        Color.clear.frame(height: 146)
-                            .overlay { Image(uiImage: Art.image(place.rawValue)).resizable().scaledToFill() }
-                            .overlay(Color.dusk).clipped()
-                        LinearGradient(colors: [.clear,.black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
-                        HStack {
-                            Text(place.title).font(.round(21, .heavy)).foregroundStyle(.white)
-                            Spacer()
-                            if selected {
-                                Label("Here", systemImage: "checkmark").font(.round(13))
-                                    .padding(.horizontal, 12).padding(.vertical, 7).background(Color.milk, in: Capsule())
-                            }
-                        }.padding(15)
-                    }.clipShape(RoundedRectangle(cornerRadius: 23))
-                        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(selected ? Color.coral : Color.clear, lineWidth: 3))
-                }.accessibilityIdentifier("place-" + place.id).accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-    }
-}
+    @EnvironmentObject private var studio: Studio
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let map = TownMap.town
+    @State private var walk: Walk?
+    /// The door your buddy is standing at.
+    @State private var door: Place?
+    @State private var shop = false
+    /// The middle of the view, after dragging. Nil follows your buddy.
+    @State private var camera: Spot?
+    @State private var dragged: Spot?
+    @State private var met: Regular?
 
-struct Wardrobe: View {
-    @EnvironmentObject var studio: Studio
-    @Environment(\.dismiss) var dismiss
-    @State private var look = Look()
-    @State private var name = ""
-    @State private var tab = 0
-    @FocusState private var naming: Bool
+    /// Above each building, and how it’s introduced.
+    private static let signs: [(place: Place, x: Double, y: Double)] = [(.library, 0.25, 0.155), (.hall, 0.75, 0.205), (.cafe, 0.21, 0.545), (.tea, 0.79, 0.565), (.bedroom, 0.25, 1.035)]
+    private static let welcomes: [Place: String] = [.library: "Tall shelves and soft lamps.", .hall: "Room for everyone, and a very bony teacher.", .cafe: "Cakes, chatter and a gramophone.",
+                                                    .tea: "Garden views and fresh matcha.", .bedroom: "Just how you left it."]
+    private var home: Spot { map.outside(studio.data.place) }
+    private func me(_ now: Date) -> (spot: Spot, left: Bool, done: Bool) { walk?.at(now) ?? (home, false, true) }
+
     var body: some View {
-        Page(title: "My character", icon: "petal", unsaved: look != studio.data.look || name != studio.data.name) {
+        VStack(spacing: 0) {
             HStack(spacing: 10) {
+                Sticker("Town", 35)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Town").font(.round(25, .heavy))
+                    Text("Tap where you’d like to walk").font(.round(14)).foregroundStyle(Color.malt)
+                }.lineLimit(1).minimumScaleFactor(0.75)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.round(16, .heavy)).frame(width: 40, height: 40).background(Color.edge.opacity(0.65), in: Circle())
+                }.accessibilityLabel("Close")
+            }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
+            GeometryReader { geo in streets(geo.size) }.clipped()
+                .overlay(alignment: .bottom) { card.padding(.horizontal, 18).padding(.bottom, 22) }
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose).font(.round(16, .semibold)).buttonStyle(Bounce())
+        .presentationCornerRadius(32).presentationDragIndicator(.visible)
+        // A drag on the map looks around. It shouldn’t close the page.
+        .interactiveDismissDisabled()
+        .onAppear { if walk == nil { door = studio.data.place } }
+        .task(id: walk) {
+            guard let walk else { return }
+            try? await Task.sleep(for: .seconds(max(0, walk.began.addingTimeInterval(walk.duration).timeIntervalSinceNow)))
+            guard !Task.isCancelled, let end = walk.steps.last else { return }
+            withAnimation(.snappy) { door = map.door(near: end); shop = map.atShop(end) }
+        }
+    }
+    private func streets(_ size: CGSize) -> some View {
+        let width = max(size.width * 1.45, size.height / TownMap.height), height = width * TownMap.height
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion && walk == nil)) { frame in
+            let now = frame.date, mine = me(now)
+            let corner = self.corner(camera ?? Spot(x: mine.spot.x, y: mine.spot.y - 0.05), width, size)
+            ZStack(alignment: .topLeading) {
                 ZStack {
-                    Circle().fill(Color(light: 0xFFDBD8, dark: 0xBC9088)).frame(width: 120, height: 120)
-                    Sticker("petal", 29).rotationEffect(.degrees(-28)).offset(x: -57, y: -39)
-                    Avatar(look: look).frame(width: 129).shadow(color: .shade.opacity(0.17), radius: 2,y: 3)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Name").font(.round(15)).foregroundStyle(Color.malt)
-                    HStack(spacing: 5) {
-                        TextField("Name", text: $name).onChange(of: name) { _, text in name = String(text.prefix(20)) }
-                            .focused($naming).submitLabel(.done)
-                        Image(systemName: "pencil").foregroundStyle(Color.malt)
-                    }.padding(12).tile(radius: 14)
-                }
-            }.padding(.leading, 6).padding(.trailing, 16).frame(maxWidth: .infinity)
-                .background(Color(light: 0xFFEDE3, dark: 0x3B2925), in: RoundedRectangle(cornerRadius: 25))
-            PickerBar(labels: ["Face", "Hair", "Extras", "Clothes"], index: $tab)
-            switch tab {
-            case 0:
-                swatches("Skin tone", Look.skins, $look.skin)
-                choices("Face shape", Look.faces, \.face)
-                choices("Eyes", Look.eyeStyles, \.eyes)
-            case 1:
-                swatches("Hair color", Look.colors, $look.color)
-                choices("Style", Look.hairstyles, \.hair)
-            case 2:
-                choices("Accessories", Look.accessories, \.accessory)
-                let extras = Item.allCases.filter { $0.kind == .extra && studio.data.owned.contains($0) }
-                if !extras.isEmpty {
-                    Text("From the shop")
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
-                        extra(nil)
-                        ForEach(extras) { extra($0) }
+                    Picture("Town", width: width, folder: "Scenes")
+                    Color.dusk.allowsHitTesting(false)
+                    ForEach(walkers(now, mine)) { walker in figure(walker, now, width) }
+                    Color.evening.allowsHitTesting(false)
+                    ForEach(Town.signs, id: \.place) { sign in
+                        label(sign.place.title, here: studio.data.place == sign.place, id: "place-" + sign.place.id) { visit(sign.place) }
+                            .position(x: sign.x * width, y: sign.y * width)
                     }
+                    label("Town shop", here: false, id: "place-Shop") { go(to: map.points[map.shop ?? 0]) { studio.panel = .shop } }
+                        .position(x: 0.76 * width, y: 1.06 * width)
                 }
-                Hint(extras.isEmpty ? "Find hats, ears and headphones in the shop." : "These go with glasses. They take the place of the blossom and the bow.")
-            default:
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
-                    ForEach(Item.allCases.filter { $0.kind == .outfit && studio.data.owned.contains($0) }) { item in
-                        Button { look.outfit = item } label: {
-                            VStack {
-                                Avatar(look: sample(item)).frame(width: 76).portrait()
-                                Text(item.details.name).font(.round(13)).minimumScaleFactor(0.75).lineLimit(1)
-                            }.frame(maxWidth: .infinity).padding(.vertical, 9).tile(item == look.outfit)
-                        }.accessibilityAddTraits(item == look.outfit ? .isSelected : [])
-                    }
-                }
-                Hint("Find more outfits, including the sakura kimono, in the shop.")
-            }
+                .frame(width: width, height: height).contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { point in tapped(Spot(x: point.x / width, y: point.y / width)) }
+                .offset(x: corner.x, y: corner.y)
+            }.frame(width: size.width, height: size.height, alignment: .topLeading)
         }
-        .safeAreaInset(edge: .bottom) {
-            Action(title: "Save character", symbol: "checkmark") {
-                studio.data.look = look
-                studio.data.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                dismiss()
-            }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .padding(.horizontal, 21).padding(.vertical, 10).background(Color.paper)
-        }.onAppear { look = studio.data.look; name = studio.data.name }
-            // The keyboard would cover the choices.
-            .onChange(of: tab) { naming = false }
-            .onChange(of: look) { naming = false }
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { drag in
+            let spot = me(.now).spot
+            let start = dragged ?? middle(self.corner(camera ?? Spot(x: spot.x, y: spot.y - 0.05), width, size), width, size)
+            if dragged == nil { dragged = start }
+            camera = middle(self.corner(Spot(x: start.x - drag.translation.width / width, y: start.y - drag.translation.height / width), width, size), width, size)
+        }.onEnded { _ in dragged = nil })
     }
-    func sample(_ item: Item) -> Look {
-        var sample = look
-        sample.outfit = item
-        return sample
+    /// Where the map’s top left corner goes, so that no edge comes into view.
+    private func corner(_ look: Spot, _ width: CGFloat, _ size: CGSize) -> CGPoint {
+        CGPoint(x: min(0, max(size.width - width, size.width / 2 - look.x * width)),
+                y: min(0, max(size.height - width * TownMap.height, size.height / 2 - look.y * width)))
     }
-    func extra(_ item: Item?) -> some View {
-        var sample = look
-        sample.extra = item
-        return Button { look.extra = item } label: {
-            VStack {
-                Avatar(look: sample).frame(width: 76).portrait()
-                Text(item?.details.name ?? "None").font(.round(13)).minimumScaleFactor(0.7).lineLimit(1)
-            }.frame(maxWidth: .infinity).padding(.vertical, 9).tile(item == look.extra)
-        }.accessibilityAddTraits(item == look.extra ? .isSelected : [])
+    private func middle(_ corner: CGPoint, _ width: CGFloat, _ size: CGSize) -> Spot {
+        Spot(x: (size.width / 2 - corner.x) / width, y: (size.height / 2 - corner.y) / width)
     }
-    func sample(_ kp: WritableKeyPath<Look, Int>, _ value: Int) -> Look {
-        var sample = look
-        sample[keyPath: kp] = value
-        return sample
+
+    // MARK: People
+
+    private struct Walker: Identifiable {
+        let id: String
+        let look: Look
+        let spot: Spot
+        let left: Bool
+        let moving: Bool
+        var person: Regular?
     }
-    func swatches(_ title: String, _ values: [UInt32], _ index: Binding<Int>) -> some View {
-        VStack(alignment: .leading) {
-            Text(title)
+    private func walkers(_ now: Date, _ mine: (spot: Spot, left: Bool, done: Bool)) -> [Walker] {
+        let clock = reduceMotion ? Date(timeIntervalSinceReferenceDate: 600) : now
+        let others = Regular.strolling(at: now).map { person in
+            let here = map.stroll(person, at: clock)
+            return Walker(id: person.id, look: person.look, spot: here.spot, left: here.left, moving: !reduceMotion, person: person)
+        }
+        return (others + [Walker(id: "me", look: studio.data.look, spot: mine.spot, left: mine.left, moving: !mine.done)]).sorted { $0.spot.y < $1.spot.y }
+    }
+    private func figure(_ walker: Walker, _ now: Date, _ width: CGFloat) -> some View {
+        let w = width * 0.115, t = now.timeIntervalSinceReferenceDate
+        let step = walker.moving ? Int(t * 5) % 4 : 0
+        let pose: Pose = !walker.moving ? (met == walker.person && met != nil ? .wave : .stand) : step == 1 ? .stepA : step == 3 ? .stepB : .stand
+        let blink = (t + Double(walker.id.count)).truncatingRemainder(dividingBy: 4.3) < 0.15
+        return Avatar(look: walker.look, layer: .whole, pose: pose, expression: met != nil && met == walker.person ? .happy : blink ? .blink : .usual, width: w)
+            .scaleEffect(x: walker.left ? -1 : 1).offset(y: step % 2 == 1 ? -w * 0.025 : 0)
+            .background(alignment: .bottom) { Ellipse().fill(Color.black.opacity(0.13)).frame(width: w * 0.42, height: w * 0.09).offset(y: w * 0.02) }
+            .overlay(alignment: .top) {
+                if let person = walker.person, met == person {
+                    Text(person.hello).font(.round(13)).fixedSize().padding(.horizontal, 11).padding(.vertical, 6)
+                        .background(Color.milk, in: Capsule()).overlay(Capsule().strokeBorder(Color.edge)).offset(y: -26)
+                }
+            }
+            .contentShape(Rectangle()).onTapGesture { if let person = walker.person { greet(person) } }
+            .allowsHitTesting(walker.person != nil)
+            .accessibilityElement(children: .ignore).accessibilityLabel(walker.person?.name ?? "").accessibilityHidden(walker.person == nil)
+            .position(x: walker.spot.x * width, y: walker.spot.y * width - w * (Avatar.ratio / 2 - 0.02))
+    }
+    private func greet(_ person: Regular) {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        withAnimation(.snappy) { met = person }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if met == person { withAnimation(.snappy) { met = nil } }
+        }
+    }
+
+    // MARK: Walking
+
+    private func label(_ title: String, here: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 5) {
-                ForEach(values.indices, id: \.self) { i in
-                    Button { index.wrappedValue = i } label: {
-                        Circle().fill(Color(hex: values[i])).overlay(Circle().strokeBorder(Color.swatchEdge, lineWidth: 1.5)).padding(4)
-                            .overlay(Circle().strokeBorder(i == index.wrappedValue ? Color.rose : .clear,lineWidth: 2))
-                            .frame(maxWidth: 48).frame(height: 46)
-                    }.accessibilityLabel("\(title) \(i + 1)").accessibilityAddTraits(i == index.wrappedValue ? .isSelected : [])
-                }
-            }
+                if here { Image(systemName: "mappin").foregroundStyle(Color.rose).accessibilityHidden(true) }
+                Text(title)
+            }.font(.round(14, .heavy)).fixedSize().padding(.horizontal, 12).frame(height: 31).floating().frame(minWidth: 44, minHeight: 44)
+        }.accessibilityIdentifier(id).accessibilityAddTraits(here ? .isSelected : [])
+    }
+    private func tapped(_ spot: Spot) {
+        // A tap on a building goes to its door.
+        for sign in Town.signs {
+            let step = map.outside(sign.place)
+            if abs(spot.x - step.x) < 0.15, spot.y < step.y, spot.y > sign.y { visit(sign.place); return }
+        }
+        if let point = map.shop, abs(spot.x - map.points[point].x) < 0.13, spot.y < map.points[point].y, spot.y > 1.07 {
+            go(to: map.points[point]) { studio.panel = .shop }
+            return
+        }
+        go(to: spot) {}
+    }
+    private func visit(_ place: Place) { go(to: map.outside(place)) { enter(place) } }
+    /// Walks somewhere, or does what’s there when your buddy has already arrived.
+    private func go(to end: Spot, arrived: () -> Void) {
+        let now = Date.now, start = me(now)
+        withAnimation(.snappy) { camera = nil }
+        if start.done && start.spot.distance(to: map.nearest(end).spot) < 0.01 { arrived(); return }
+        let steps = map.route(from: start.spot, to: end)
+        withAnimation(.snappy) { door = nil; shop = false }
+        let whole = Walk(steps: steps, began: now)
+        walk = reduceMotion ? Walk(steps: steps, began: now.addingTimeInterval(-whole.duration)) : whole
+    }
+    private func enter(_ place: Place) {
+        studio.data.place = place
+        dismiss()
+    }
+    @ViewBuilder private var card: some View {
+        if let door {
+            arrival(door.title, Town.welcomes[door] ?? "", button: door == studio.data.place && walk == nil ? "Stay here" : "Go in") { enter(door) }
+        } else if shop {
+            arrival("Town shop", "\(coinText(studio.data.balance)) to spend.", button: "Go in") { studio.panel = .shop }
         }
     }
-    func choices(_ title: String, _ values: [String], _ kp: WritableKeyPath<Look,Int>) -> some View {
-        VStack(alignment: .leading) {
-            Text(title)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(),spacing: 7), count: values.count == 4 ? 4 : 3), spacing: 8) {
-                ForEach(values.indices, id: \.self) { i in
-                    Button { look[keyPath: kp] = i } label: {
-                        VStack(spacing: 1) {
-                            Color.clear.frame(height: 60).overlay(alignment: .top) {
-                                Avatar(look: sample(kp,i)).frame(width: 78, height: 87.75).offset(y: -2)
-                            }.clipped().portrait(inset: 4)
-                            Text(values[i]).font(.round(13)).lineLimit(1).minimumScaleFactor(0.68)
-                        }.padding(.vertical, 6).frame(maxWidth: .infinity).tile(look[keyPath: kp] == i, radius: 16)
-                    }.accessibilityAddTraits(look[keyPath: kp] == i ? .isSelected : [])
-                }
-            }
-        }
+    private func arrival(_ title: String, _ line: String, button: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.round(18, .heavy))
+                Text(line).font(.round(14)).foregroundStyle(Color.malt)
+            }.lineLimit(2).minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            Button(action: action) {
+                Text(button).font(.round(16, .heavy)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(Color.roseFill, in: Capsule())
+            }.fixedSize().accessibilityIdentifier("enter")
+        }.padding(.horizontal, 16).padding(.vertical, 13).background(Color.milk, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color.edge, lineWidth: 1.3)).shadow(color: .shade.opacity(0.18), radius: 7, y: 3)
+            .frame(maxWidth: 460).transition(.move(edge: .bottom).combined(with: .opacity))
     }
-}
-
-struct Decorator: View {
-    @EnvironmentObject var studio: Studio
-    @Environment(\.dismiss) var dismiss
-    @State private var slot: Slot = .left
-    @State private var draft: [Slot: Item] = [:]
-    @State private var shopping = false
-    var preview: Profile {
-        var p = studio.data
-        p.place = .bedroom
-        p.setup = draft
-        return p
-    }
-    var body: some View {
-        Page(title: "Decorate", icon: "petal", unsaved: draft != studio.data.setup) {
-            Room(data: preview, preview: true).frame(height: 273).clipShape(RoundedRectangle(cornerRadius: 24))
-            LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())]) {
-                ForEach(Slot.allCases) { pick in
-                    Button { slot = pick } label: {
-                        HStack {
-                            if let i = draft[pick] { Sticker(i.id, 30) }
-                            else { Image(systemName: "plus.circle.dashed").foregroundStyle(Color.malt) }
-                            Text(pick.rawValue).font(.round(15)).lineLimit(1).minimumScaleFactor(0.7)
-                        }.frame(maxWidth: .infinity).frame(height: 50).tile(slot == pick, radius: 15)
-                    }.accessibilityValue(draft[pick]?.details.name ?? "Empty").accessibilityAddTraits(slot == pick ? .isSelected : [])
-                }
-            }
-            Text("Choose for \(slot.rawValue.lowercased())").font(.round(18,.heavy))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
-                Button { draft[slot] = nil } label: {
-                    Image(systemName: "minus.circle").frame(maxWidth: .infinity).frame(height: 81).tile(draft[slot] == nil)
-                }.accessibilityLabel("Clear slot").accessibilityAddTraits(draft[slot] == nil ? .isSelected : [])
-                ForEach(Item.allCases.filter { $0.kind == slot.kind && studio.data.owned.contains($0) }) { item in
-                    Button {
-                        var updated = preview
-                        updated.put(item, in: slot)
-                        draft = updated.setup
-                    } label: {
-                        Sticker(item.id, 69).frame(maxWidth: .infinity).frame(height: 81).tile(draft[slot] == item)
-                    }.accessibilityLabel(item.details.name).accessibilityAddTraits(draft[slot] == item ? .isSelected : [])
-                }
-                Button { shopping = true } label: {
-                    VStack { Sticker("Shop", 34); Text("Shop").font(.round(14)) }
-                        .frame(maxWidth: .infinity).frame(height: 81).tile()
-                }
-            }
-            Action(title: "Save room", symbol: "checkmark") {
-                studio.data.setup = draft
-                studio.data.place = .bedroom
-                dismiss()
-            }
-        }.onAppear { draft = studio.data.setup }
-            .sheet(isPresented: $shopping) {
-                Shop(tab: slot.kind == .furniture ? 1 : 0, purchasingOnly: true)
-            }
-    }
-}
-
-struct Shop: View {
-    @EnvironmentObject var studio: Studio
-    @Environment(\.dismiss) var dismiss
-    @State var tab = 0
-    var purchasingOnly = false
-    @State private var selected: Item?
-    @State private var placeItem: Item?
-    @State private var sets = false
-    private let season = Season.now
-    var body: some View {
-        Page(title: "Town shop", icon: "Shop") {
-            HStack {
-                CoinCount(amount: studio.data.balance, size: 19)
-                Spacer()
-                Text(Edition.community ? "2 coins/min" : "2 coins/min  ·  3 with block").font(.round(14)).foregroundStyle(Color.malt)
-            }
-            Button { sets.toggle() } label: {
-                HStack(spacing: 10) {
-                    if sets { Image(systemName: "chevron.left").font(.round(15, .heavy)).frame(height: 46) }
-                    else { Sticker(season.items[0].id, 46) }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(sets ? "Back to the shop" : "Seasonal sets").font(.round(17, .heavy))
-                        if !sets { Text("\(season.rawValue) is 25% off").font(.round(14)).foregroundStyle(Color.rose) }
-                    }
-                    Spacer()
-                    if !sets { Image(systemName: "chevron.right").font(.round(14, .heavy)).foregroundStyle(Color.malt) }
-                }.padding(.horizontal, 14).padding(.vertical, 8).tile()
-            }.accessibilityIdentifier("sets")
-            if sets {
-                ForEach([season] + Season.allCases.filter { $0 != season }) { set($0) }
-            } else {
-                PickerBar(labels: Item.Kind.allCases.map(\.rawValue), index: $tab)
-                LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
-                    ForEach(stock) { article($0, 118) }
-                }
-            }
-        }
-        .alert(item: $selected) { item in
-            let price = item.price(in: season)
-            guard studio.data.balance >= price else {
-                return Alert(title: Text("Keep studying"), message: Text("Earn \(price - studio.data.balance) more \(price - studio.data.balance == 1 ? "coin" : "coins") for \(item.details.name)."), dismissButton: .default(Text("OK")))
-            }
-            return Alert(title: Text("Buy \(item.details.name)?"), message: Text("Spend \(price) coins and keep this item."), primaryButton: .default(Text("Buy")) {
-                if studio.data.buy(item, in: season) {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    if !purchasingOnly { use(item) }
-                }
-            }, secondaryButton: .cancel())
-        }
-        .confirmationDialog(placeItem?.details.name ?? "Use item", isPresented: Binding(get: { placeItem != nil }, set: { if !$0 { placeItem = nil } }), titleVisibility: .visible) {
-            if let item = placeItem {
-                if item.kind == .outfit {
-                    Button("Wear now") { studio.data.look.outfit = item; dismiss() }
-                } else if item.kind == .extra {
-                    Button("Wear now") { studio.data.look.extra = item; dismiss() }
-                } else {
-                    ForEach(Slot.allCases.filter { $0.kind == item.kind }) { slot in
-                        Button("Place in My Room · \(slot.rawValue)") {
-                            studio.data.put(item, in: slot)
-                            studio.data.place = .bedroom
-                            dismiss()
-                        }
-                    }
-                }
-                Button("Keep in collection") {}
-            }
-        }
-    }
-    var stock: [Item] {
-        Item.allCases.filter { $0.kind == Item.Kind.allCases[tab] && $0.season == nil && ($0.gift == nil || studio.data.owned.contains($0)) }.sorted { $0.details.price > 0 && $1.details.price == 0 }
-    }
-    func wearing(_ item: Item) -> Look {
-        var look = studio.data.look
-        if item.kind == .extra { look.extra = item } else { look.outfit = item }
-        return look
-    }
-    private func article(_ item: Item, _ size: CGFloat) -> some View {
-        let owned = studio.data.owned.contains(item)
-        let price = item.price(in: season)
-        return Button {
-            if owned { use(item) } else { selected = item }
-        } label: {
-            VStack(spacing: 6) {
-                if item.kind == .outfit || item.kind == .extra {
-                    Avatar(look: wearing(item)).frame(width: size * 0.93).frame(height: size).portrait()
-                } else { Sticker(item.id, size) }
-                Text(item.details.name).font(.round(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
-                Group {
-                    if owned {
-                        let used = studio.data.setup.values.contains(item) || studio.data.look.outfit == item || studio.data.look.extra == item
-                        Label { Text(used ? "In use" : "Owned") } icon: {
-                            Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-                        }.font(.round(14)).foregroundStyle(Color.sea)
-                    } else {
-                        HStack(spacing: 6) {
-                            CoinCount(amount: price, size: 15)
-                            if price < item.details.price {
-                                Text("\(item.details.price)").font(.round(13)).strikethrough().foregroundStyle(Color.malt).accessibilityHidden(true)
-                            }
-                        }
-                    }
-                }.frame(height: 25)
-            }.padding(.vertical, 12).padding(.horizontal, 6).frame(maxWidth: .infinity).tile()
-        }.disabled(owned && purchasingOnly).accessibilityIdentifier("item-" + item.id)
-    }
-    private func set(_ group: Season) -> some View {
-        let count = group.items.filter(studio.data.owned.contains).count
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(group.rawValue).font(.round(20, .heavy))
-                if group == season { Text("25% off").font(.round(13, .heavy)).foregroundStyle(Color.rose) }
-                Spacer()
-                Text("\(count) of 4").font(.round(15)).foregroundStyle(Color.malt)
-            }
-            LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())], spacing: 13) {
-                ForEach(group.items) { article($0, 92) }
-            }
-            if count == 4 {
-                Label("\(group.drift.rawValue) unlocked. Choose them in Settings.", systemImage: "checkmark.circle.fill").font(.round(15)).foregroundStyle(Color.sea)
-            } else {
-                Hint("Own all four to have \(group.drift.rawValue.lowercased()) float through your room.")
-            }
-        }.padding(.top, 6)
-    }
-    func use(_ item: Item) { placeItem = item }
 }

@@ -195,7 +195,7 @@ struct LookChoices: View {
             ColorPicker("Choose my own colour", selection: .customLook, supportsOpacity: false)
         }.padding().tile()
         Hint("Shades are worked out for you, so words stay easy to read. The painted rooms keep their own colours.")
-        // Petal Study’s own lettering is the rounded one.
+        // The app’s own lettering is the rounded one.
         Text("Font").font(.round(20, .heavy))
         PickerBar(labels: ["Rounded", "Plain", "Book"], index: text)
         Text("Text size").font(.round(20, .heavy))
@@ -221,7 +221,17 @@ struct Preferences: View {
     var body: some View {
         Page(title: "Settings", icon: "petal") {
             VStack(spacing: 16) {
-                Toggle("Music box", isOn: $studio.data.music)
+                Toggle("Ballet music", isOn: $studio.data.music)
+                if studio.data.music && !Tune.all.isEmpty {
+                    HStack {
+                        Text("Play")
+                        Spacer()
+                        Picker("Play", selection: $studio.data.tune) {
+                            Text("Everything, in turn").tag(String?.none)
+                            ForEach(Tune.all) { Text($0.title).tag(String?.some($0.id)) }
+                        }.labelsHidden().tint(.rose).accessibilityIdentifier("tune")
+                    }
+                }
                 Divider()
                 Toggle(studio.data.drifts.count > 1 ? "Floating scenery" : "Falling petals", isOn: $studio.data.petals)
                 if studio.data.petals && studio.data.drifts.count > 1 {
@@ -240,17 +250,17 @@ struct Preferences: View {
                     }
                 }))
                 if error {
-                    Hint("Allow notifications for Petal Study in Settings to hear when a session ends in the background.")
+                    Hint("Allow notifications for Benkyo Buddy in Settings to hear when a session ends in the background.")
                     Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
                 }
                 Divider()
                 if LockTimer.supported {
                     Toggle("Timer on the Lock Screen", isOn: $lockTimer).onChange(of: lockTimer) { studio.showTimer() }
                     if lockTimer && !LockTimer.allowed {
-                        Hint("To see it, allow Live Activities for Petal Study in the Settings app.")
+                        Hint("To see it, allow Live Activities for Benkyo Buddy in the Settings app.")
                     }
                 } else {
-                    Hint("The Lock Screen timer needs Petal Study to be installed directly with its extension. It can’t show from inside LiveContainer.")
+                    Hint("The Lock Screen timer needs Benkyo Buddy to be installed directly with its extension. It can’t show from inside LiveContainer.")
                 }
             }.padding().tile().tint(.seaFill)
             Group {
@@ -271,6 +281,10 @@ struct Preferences: View {
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))
             Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal.")
+            if !Tune.all.isEmpty {
+                Text("Music credits").font(.round(20, .heavy))
+                Hint(Tune.all.map { "\($0.title), from \($0.ballet) by \($0.composer). \($0.credit)" }.joined(separator: "\n\n"))
+            }
             Text("Your data").font(.round(20, .heavy))
             Hint("Your room, tasks and study history are stored on this device.\(Edition.community ? "" : " Only friends you share with on iCloud can see your profile, study totals and current study room and finish time. Your task names and Screen Time selections stay private.")")
             VStack(alignment: .leading, spacing: 16) {
@@ -284,7 +298,7 @@ struct Preferences: View {
             Hint(studio.data.current == nil ? "Use a backup to move your room, coins, tasks and journal to another device." : "Finish your session before restoring a backup.")
         }
         .task { if await studio.alertsBlocked() { error = true } }
-        .fileExporter(isPresented: $exporting, document: BackupFile(studio.data), contentType: .json, defaultFilename: "Petal Study backup") { result in
+        .fileExporter(isPresented: $exporting, document: BackupFile(studio.data), contentType: .json, defaultFilename: "Benkyo Buddy backup") { result in
             if case .failure(let problem) = result { notice = problem.localizedDescription }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in

@@ -37,7 +37,7 @@ class App(NamedTuple):
     def download(self, version):
         return f"https://github.com/{self.repo}/releases/download/v{version}/{self.ipa}"
 
-APP = App('Focus-Study', 'Petal Study', 'PetalStudy', 'studio.petalstudy.PetalStudy', 'PetalStudy', 'Study timer')
+APP = App('Focus-Study', 'Benkyo Buddy', 'PetalStudy', 'studio.petalstudy.PetalStudy', 'PetalStudy', 'Study timer')
 
 def require(ok, message):
     if not ok:
@@ -86,7 +86,7 @@ def make_feed(app, feed, info, notes):
         require(numbers(info["version"]) > numbers(previous[0]["version"]), "Increase the version before publishing.")
         require(int(info["buildVersion"]) > int(previous[0]["buildVersion"]), "Increase the build number.")
     version = dict(info, date=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), localizedDescription=notes)
-    return dict(feed, apps=[dict(entry, versions=[version]+previous)])
+    return dict(feed, name=app.name, apps=[dict(entry, name=app.name, versions=[version]+previous)])
 
 def api(app, endpoint, body=None):
     command = ["gh","api","repos/"+app.repo+"/"+endpoint]

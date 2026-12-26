@@ -49,7 +49,7 @@ struct Home: View {
                         VStack(spacing: 0) {
                             HStack {
                                 Sticker("petal", 39)
-                                Text("Petal Study").font(.round(29, .heavy))
+                                Text("Benkyo Buddy").font(.round(29, .heavy))
                             }.padding(.top, safe.top + 31)
                             Spacer()
                             TimerTray(compact: h < 660, big: h >= 660)
@@ -78,7 +78,7 @@ struct Home: View {
                 }
             }
             .frame(width: w, height: h)
-            }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea()
+            }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea().modifier(ClearTop())
         }
         .font(.round(16)).foregroundStyle(Color.cocoa).tint(.rose).buttonStyle(Bounce())
         .onReceive(ticks) { _ in if phase == .active { studio.check() } }
@@ -92,7 +92,7 @@ struct Home: View {
             destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(525) : page.height, .large])
                 .presentationBackground(Color.paper)
         }
-        .alert("Petal Study", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
+        .alert("Benkyo Buddy", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
             Button("OK") { studio.message = nil }
         } message: { Text(studio.message ?? "") }
         .alert("Get a notification when time’s up?", isPresented: $studio.offeringAlerts) {
@@ -100,11 +100,11 @@ struct Home: View {
             Button("Notify me") {
                 Task {
                     if await !studio.setAlerts(true) {
-                        studio.message = "Notifications are off for Petal Study. You can allow them in the Settings app."
+                        studio.message = "Notifications are off for Benkyo Buddy. You can allow them in the Settings app."
                     }
                 }
             }
-        } message: { Text("Your timer has started. Petal Study can let you know when it ends, even if your phone is locked.") }
+        } message: { Text("Your timer has started. Benkyo Buddy can let you know when it ends, even if your phone is locked.") }
     }
 
     @ViewBuilder func destination(_ page: Panel) -> some View {
@@ -113,6 +113,7 @@ struct Home: View {
         case .settings: Preferences()
         case .decor: Decorator()
         case .shop: Shop()
+        case .treats: Shop(tab: 4)
         case .town: Town()
         case .tasks: Subjects()
         case .journal: Journal()
@@ -125,13 +126,15 @@ struct Home: View {
 
     func stage(top: CGFloat, inset: CGFloat, bottom: CGFloat = 0) -> some View {
         ZStack {
-            Room(data: studio.data) { studio.panel = .avatar }
-            LinearGradient(colors: [.black.opacity(0.15), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.22)).allowsHitTesting(false)
+            Room(data: studio.data, top: top + 50, bottom: bottom + 52, edit: { studio.panel = .avatar },
+                 sit: { seat in withAnimation(.snappy) { studio.data.seats[studio.data.place.rawValue] = seat } }, music: { studio.data.music.toggle() })
+            // Keeps the clock readable over the painting.
+            LinearGradient(colors: [.paper.opacity(0.85), .paper.opacity(0.6), .paper.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: top + 16).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
             VStack {
                 HStack(spacing: 10) {
                     Button { studio.panel = .avatar } label: {
-                        Avatar(look: studio.data.look)
-                            .frame(width: 58).offset(y: 5)
+                        Avatar(look: studio.data.look, width: 60).offset(y: 6)
                             .frame(width: 46, height: 46)
                             .background(Color(light: 0xFFE1E1, dark: 0xBC9088)).clipShape(Circle())
                             .overlay(Circle().strokeBorder(Color.rim, lineWidth: 3))
@@ -166,7 +169,7 @@ struct Home: View {
                         HStack(spacing: 6) {
                             Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.rose)
                             Text(studio.data.place.title).lineLimit(1).minimumScaleFactor(0.8)
-                            Image(systemName: "chevron.down").font(.round(11, .heavy))
+                            Image(systemName: "map.fill").font(.round(12, .heavy)).foregroundStyle(Color.malt)
                         }.font(.round(15, .heavy)).padding(.horizontal, 14).frame(height: 39).floating().frame(height: 44)
                     }.accessibilityLabel("Location, \(studio.data.place.title)")
                     Spacer()
@@ -177,6 +180,13 @@ struct Home: View {
             }
             .padding(.horizontal, inset).padding(.top, top + 7).padding(.bottom, bottom + 12)
         }
+    }
+}
+
+/// iOS 26 blurs whatever scrolls under the status bar, which would smudge the painted room.
+private struct ClearTop: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) { content.scrollEdgeEffectHidden(true, for: .all) } else { content }
     }
 }
 
@@ -286,8 +296,7 @@ private struct TimerTray: View {
                     }
                 }.font(.round(15)).padding(.horizontal, 12)
             } else {
-                Text("A little time to recharge").font(.round(17)).foregroundStyle(Color.sea)
-                    .frame(height: compact ? 39 : 43)
+                treats.frame(height: compact ? 39 : 43)
             }
             Spacer(minLength: 6)
             HStack(spacing: 12) {
@@ -309,6 +318,23 @@ private struct TimerTray: View {
                 Button("Keep going", role: .cancel) {}
                 Button("End session", role: .destructive) { studio.finish() }
             } message: { Text(focus ? "Your study time and earned coins will be saved." : "You can start another timer whenever you like.") }
+    }
+    /// What your buddy has during the break.
+    var treats: some View {
+        let owned = Item.allCases.filter { $0.kind == .treat && data.owned.contains($0) }
+        return Menu {
+            Picker("On my break", selection: $studio.data.treat) {
+                Text("Just resting").tag(Item?.none)
+                ForEach(owned) { Text($0.details.name).tag(Item?.some($0)) }
+            }
+            Button { studio.panel = .treats } label: { Label("Find more in the shop", systemImage: "cart") }
+        } label: {
+            HStack(spacing: 8) {
+                if let treat = data.treat { Sticker(treat.id, 27) } else { Image(systemName: "cup.and.saucer.fill").foregroundStyle(Color.sea) }
+                Text(data.treat?.details.name ?? "Pick a treat")
+                Image(systemName: "chevron.down").font(.round(11, .heavy))
+            }.font(.round(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
+        }.accessibilityIdentifier("treat")
     }
     func progress(_ run: Run) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { tick in

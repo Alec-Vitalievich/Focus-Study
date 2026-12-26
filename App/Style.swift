@@ -115,68 +115,13 @@ extension Font {
     }
 }
 
-enum Art {
-    private static let sheet: [String: (String, CGRect)] = {
-        var map = [String: (String, CGRect)]()
-        func add(_ file: String, _ name: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int) {
-            map[name] = (file, CGRect(x: x, y: y, width: w, height: h))
-        }
-        add("Stickers", "Focus", 48, 60, 367, 365)
-        add("Stickers", "Town", 430, 55, 387, 365)
-        add("Stickers", "Shop", 831, 64, 382, 354)
-        add("Stickers", "Friends", 20, 457, 428, 330)
-        add("Stickers", "Journal", 460, 448, 338, 373)
-        add("Stickers", "coin", 840, 447, 368, 375)
-        add("Stickers", "book", 28, 872, 405, 332)
-        add("Stickers", "cup", 438, 824, 377, 391)
-        add("Stickers", "petal", 817, 839, 405, 377)
-        add("Decor", "books", 39, 55, 371, 340)
-        add("Decor", "mug", 466, 60, 353, 311)
-        add("Decor", "lamp", 865, 8, 338, 397)
-        add("Decor", "bunny", 45, 435, 341, 375)
-        add("Decor", "sakura", 417, 423, 414, 390)
-        add("Decor", "fish", 858, 455, 374, 350)
-        add("Decor", "shelf", 25, 829, 366, 395)
-        add("Decor", "kitten", 424, 902, 400, 298)
-        add("Decor", "flowers", 844, 836, 400, 408)
-        add("Furniture", "nightstand", 143, 13, 372, 598)
-        add("Furniture", "seat", 650, 65, 535, 530)
-        add("Furniture", "cabinet", 69, 650, 505, 585)
-        add("Furniture", "bookcase", 679, 612, 496, 632)
-        add("Seasons", "tulips", 87, 42, 306, 413)
-        add("Seasons", "blossomTree", 519, 8, 409, 455)
-        add("Seasons", "melon", 991, 137, 414, 310)
-        add("Seasons", "surfboard", 1551, 7, 268, 457)
-        add("Seasons", "pumpkins", 24, 624, 431, 306)
-        add("Seasons", "toadstool", 527, 531, 386, 406)
-        add("Seasons", "snowglobe", 1032, 506, 336, 429)
-        add("Seasons", "twinkle", 1517, 486, 326, 460)
-        add("Seasons", "globe", 55, 1012, 356, 399)
-        add("Seasons", "moon", 510, 960, 420, 455)
-        add("Seasons", "trophy", 1034, 1006, 332, 407)
-        return map
-    }()
-    private static let cache = NSCache<NSString, UIImage>()
-    static func image(_ name: String) -> UIImage {
-        if let cached = cache.object(forKey: name as NSString) { return cached }
-        let (file, rect) = sheet[name] ?? (name, CGRect.zero)
-        guard let url = Bundle.main.url(forResource: file, withExtension: "png", subdirectory: "Artwork"),
-              let data = UIImage(contentsOfFile: url.path) else { return UIImage() }
-        let result: UIImage
-        if !rect.isEmpty, let tile = data.cgImage?.cropping(to: rect) {
-            result = UIImage(cgImage: tile)
-        } else { result = data }
-        cache.setObject(result, forKey: name as NSString)
-        return result
-    }
-}
-
+/// Something painted, inside a square.
 struct Sticker: View {
     var name: String
     var size: CGFloat
     init(_ name: String, _ size: CGFloat = 26) { self.name = name; self.size = size }
     var body: some View {
-        Image(uiImage: Art.image(name)).resizable().scaledToFit()
+        Image(uiImage: Painter.shared.thing(name, width: size)).resizable().scaledToFit()
             .frame(width: size, height: size).accessibilityHidden(true)
     }
 }
@@ -263,6 +208,8 @@ struct Page<Content: View>: View {
     var icon: String
     /// Closing the page would lose changes, so it asks first.
     var unsaved = false
+    /// Stays at the top while the rest scrolls.
+    var pinned: AnyView?
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) var dismiss
     @State private var leaving = false
@@ -277,10 +224,11 @@ struct Page<Content: View>: View {
                         .background(Color.edge.opacity(0.65), in: Circle())
                 }.accessibilityLabel("Close")
             }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
+            pinned
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) { content() }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 21).padding(.bottom, 32).padding(.top, 3)
+                    .padding(.horizontal, 21).padding(.bottom, 32).padding(.top, pinned == nil ? 3 : 14)
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
         }.foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose)
             .font(.round(16, .semibold)).buttonStyle(Bounce()).presentationCornerRadius(32)
