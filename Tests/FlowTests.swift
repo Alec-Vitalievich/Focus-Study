@@ -103,10 +103,13 @@ import XCTest
             seat.tap()
             XCTAssertTrue(app.buttons[name].waitForNonExistence(timeout: 4))
             if let person = first("person-") {
-                person.tap()
+                // The top of the head: on a small phone the place name can lie over the chin.
+                person.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
                 XCTAssertTrue(app.buttons["Wave"].waitForExistence(timeout: 3))
                 shot(place + ", saying hello")
-                tap("Wave")
+                // A plain touch: XCTest calls the button covered when the bubble lies over someone’s head.
+                app.buttons["Wave"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'waves back!'")).firstMatch.waitForExistence(timeout: 3), "Wave was covered in \(place)")
             }
             if let sight = first("sight-") { sight.tap() }
             sleep(1)

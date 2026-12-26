@@ -238,7 +238,7 @@ struct Room: View {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(60)); hour = .now }
         }
     }
-    /// Above what was tapped, but never over your buddy’s face.
+    /// Above what was tapped. Never under the place name, which would take the taps, and off your buddy’s face where there’s room.
     private func place(_ talk: Talk, _ width: CGFloat, _ height: CGFloat, _ origin: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
         let half: CGFloat = talk.person == nil ? 38 : 60
         let mine = data.sitting, size: CGFloat = mine.width * width
@@ -246,7 +246,7 @@ struct Room: View {
         let up: CGFloat = origin.y + mine.y * height - size * (mine.upon ? 1.15 : 1.02)
         let head = CGRect(x: left, y: up, width: size * 0.72, height: size * 0.76)
         let x: CGFloat = min(w - 135, max(135, origin.x + talk.spot.x * width))
-        let highest: CGFloat = top + half, lowest: CGFloat = h - bottom - half + 34
+        let highest: CGFloat = top + half, lowest: CGFloat = h - bottom - half + 4
         func clear(_ y: CGFloat) -> Bool {
             let bubble = CGRect(x: x - 125, y: y - half, width: 250, height: half * 2)
             return !bubble.intersects(head) && y >= highest && y <= max(highest, lowest)
