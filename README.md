@@ -1,10 +1,12 @@
-<img src="https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/screen0.png" width="215" align="right" alt="Petal Study home">
+<img src="https://raw.githubusercontent.com/Alec-Vitalievich/Focus-Study/gh-pages/screen0.png" width="215" align="right" alt="Benkyo Buddy home">
 
-# Petal Study · Focus Study
+# Benkyo Buddy
 
 **iPhone and iPad · iOS 17+ · SwiftUI**
 
-Choose a task, start a focus session and earn coins to decorate your own little study room.
+Make a hand-drawn buddy, walk through town to a study spot, pick a seat and focus. Coins you earn furnish your own little room.
+
+Benkyo Buddy was called Petal Study before 2.0.0. It updates the same app and keeps everything saved in it.
 
 [Interactive preview](https://alec-vitalievich.github.io/Focus-Study/#preview) · [BariStore](https://alec-vitalievich.github.io/Focus-Study/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Focus-Study/releases/latest/download/PetalStudy.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Focus-Study/archive/refs/heads/main.zip)
 
@@ -18,7 +20,7 @@ The downloadable build supports local study sessions and the Lock Screen timer. 
 
 <br clear="right">
 
-Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable study room, character, shop, journal and private study circles. The minimum deployment target is iOS or iPadOS 17. The Xcode project includes the main app, a Device Activity Monitor extension, a Lock Screen timer extension and a UI test target. There are no third-party dependencies.
+Benkyo Buddy is a native SwiftUI timer for iPhone and iPad, with a customizable study room, character, shop, journal and private study circles. The minimum deployment target is iOS or iPadOS 17. The Xcode project includes the main app, a Device Activity Monitor extension, a Lock Screen timer extension and a UI test target. There are no third-party dependencies.
 
 ## Run on a simulator
 
@@ -26,8 +28,10 @@ Petal Study is a native SwiftUI timer for iPhone and iPad, with a customizable s
 2. Choose an installed iPhone or iPad simulator and press **⌘R**. The app is designed for portrait on iPhone and both orientations on iPad.
 3. Tap **Math** to select or create a colored task. Tap the timer digits to choose any whole minute from 1 through 240. The plus and minus controls make quick changes. Focus and break durations are remembered separately.
 4. Tap **Start focus**. Pause, resume or stop early as needed. A completed session offers a break, and a completed break offers a focus session. The first session offers a notification for when time is up. You can change this under the gear.
-5. Tap the portrait or the character to edit your name, face, skin, hair, eyes, accessories and clothes. The sofa button in **My Room** opens the decorator. Pick a position and an owned item, then save the room. You can also buy and place items directly from **Shop**.
-6. **Town** changes your study location. **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
+5. Tap the portrait or your buddy to change them: face, eyes, 13 hairstyles, bangs, any hair, eye or skin color, dipped ends, ribbons and clothes that can be dyed. Pupils sit together unless you choose another look, and **Looking around** makes the eyes wander. On iPhone, the app icon can change to the closest match among the 480 that come with the app.
+6. **Town** is a map. Tap a street or a building and your buddy walks there. **Go in** at a door to study in that place. In a room, tap **Sit** to take a free seat, and tap people, cats and other things to see what they do. Drag to look around and pinch to zoom. The people live in the app and move every two hours.
+   The sofa button in **My Room** opens the decorator. Drag anything to move it, or tap it to change its color, flip it, sit there or put it away. Small things stay on the table they are dropped on. **Shop** also sells treats, which your buddy has during breaks and can share.
+   **Journal** shows week and month totals, days, and subject breakdowns. Use the date controls to review older periods. Tap a bar to inspect that day.
 7. **Set a daily goal** in the **Journal** if you'd like one, from 15 minutes to 4 hours. It is off until you choose it. Today's progress then appears on the home screen, and the Journal shows your current and best streaks and ticks the days that met the goal.
 8. **Appearance** under the gear switches between light and dark. Automatic follows the device. In dark mode the rooms are dimmed to an evening light. The choice stays on each device and isn't part of a backup.
 9. **Colour**, **Font** and **Text size** are also under the gear. Choose one of seven colours or your own. The app works out the other shades and keeps their contrast. Breaks stay green unless green is your colour, and the painted rooms keep their own colours. These choices also stay on each device.
@@ -50,7 +54,7 @@ PetalStudy and PetalMonitor use the app group `group.$(PETAL_ID)`. The app uses 
 
 ### Screen Time on a physical device
 
-Tap **App block**, approve individual access, choose apps, categories or websites and tap **Use app block**. Petal Study stores opaque Apple selection tokens on the device. If authorization or scheduling fails, the protected timer does not start. Pausing clears the shield. Resuming schedules it again. Keep Petal Study out of any blocked category where possible.
+Tap **App block**, approve individual access, choose apps, categories or websites and tap **Use app block**. Benkyo Buddy stores opaque Apple selection tokens on the device. If authorization or scheduling fails, the protected timer does not start. Pausing clears the shield. Resuming schedules it again. Keep Benkyo Buddy out of any blocked category where possible.
 
 The extension uses a nonrepeating schedule and a per-session identifier to clear the named settings store when iOS delivers the interval end. The app also clears the store at stop, pause or expiration. For intervals shorter than Apple's 15-minute monitoring minimum, the schedule starts in the past and retains the actual deadline. Device Activity callbacks depend on device use. See [Apple's schedule behavior](https://developer.apple.com/documentation/deviceactivity/deviceactivityschedule/nextinterval) and [minimum interval](https://developer.apple.com/documentation/deviceactivity/deviceactivitycenter/monitoringerror/intervaltooshort).
 
@@ -69,16 +73,16 @@ The app uses a private CloudKit zone per circle with an invite-only zone share. 
 
 ## Verification
 
-The UI tests run from **Product → Test** in Xcode using isolated preview state. The iPad test checks rotation and break controls. The remaining flows exercise timer changes, pause and resume, early stop, automatic rewards, tasks, travel, character editing, purchases, room decoration, the journal, the daily goal and dark mode. CloudKit and Screen Time still need the account and hardware checks above.
+The UI tests run from **Product → Test** in Xcode using isolated preview state. The iPad test checks rotation and break controls. The remaining flows exercise timer changes, pause and resume, early stop, automatic rewards, tasks, walking through town, seats and people, character editing, the matching icon, purchases, room decoration, treats, the journal, the daily goal and dark mode. CloudKit and Screen Time still need the account and hardware checks above.
 
 The standalone logic checks run from this directory on a Mac with Swift installed.
 
 ```sh
-swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o /tmp/petal-study-tests
-/tmp/petal-study-tests
+swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o /tmp/benkyo-buddy-tests
+/tmp/benkyo-buddy-tests
 ```
 
-[Preview](Preview) contains simulator screenshots. Alternate outfits, room items and journal amounts in previews are examples. A new installation has no fabricated study history or friends. See [Artwork.md](Artwork.md) for the original image prompts and asset paths.
+[Preview](Preview) contains simulator screenshots. Alternate outfits, room items and journal amounts in previews are examples. A new installation has no fabricated study history or friends. See [Artwork.md](Artwork.md) for how the pictures are made.
 
 ## Automatic releases
 

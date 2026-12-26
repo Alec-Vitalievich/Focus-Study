@@ -9,6 +9,7 @@ on:
       - 'Shared/**'
       - 'Timer/**'
       - 'Assets.xcassets/**'
+      - 'Icons.xcassets/**'
       - 'Artwork/**'
       - '*.xcconfig'
       - 'BUILD-IPA.command'
