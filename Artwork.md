@@ -6,6 +6,8 @@ Everything is drawn by the Python scripts in `Tools/buddy`, with pencil lines, c
 | --- | --- |
 | `parts.py` | `Artwork/Buddy`: every layer of a buddy, 600 × 720. Hair, skin, eyes and clothes are grey, and the app colors them in |
 | `things.py` | `Artwork/Things`: furniture, desk things, treats, tab pictures, and the cats and other things in rooms. A `-tint` picture is the part that can be recolored |
+| `furniture.py` | `Artwork/Things`: the larger furniture, rugs, things for the wall and the matcha tea set |
+| `floors.py` | `Artwork/Scenes`: the floors for My Room, which lie over the front of the room picture |
 | `scenes.py` | `Artwork/Scenes`: the rooms, what is outside My Room's window, and the town |
 | `town.py` | The town map. Its streets must match `TownMap.town` in `App/World.swift` |
 | `icons.py` | The app icon, and the set in `BuddyIcons` that follows the buddy |

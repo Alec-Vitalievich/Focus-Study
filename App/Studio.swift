@@ -85,6 +85,17 @@ enum Panel: String, Identifiable {
                 data.look.glasses = true
                 data.treat = .matcha
             }
+            if value == "cosy" {
+                data.owned = Set(Item.allCases)
+                data.putAway(.lowTable)
+                for (item, x, y) in [(Item.rugHeart, 0.48, 0.97), (.canopyBed, 0.17, 0.82), (.desk, 0.5, 0.96), (.fireplace, 0.76, 0.69), (.catTower, 0.93, 0.80), (.wallArt, 0.33, 0.36),
+                                     (.lanterns, 0.76, 0.24), (.beanbag, 0.78, 0.95)] {
+                    data.place(item, at: Spot(x: x, y: y))
+                }
+                for item in [Item.teaSet, .musicBox] { data.bringHome(item) }
+                (data.floor, data.wall, data.roomSeat) = (.herringbone, 2, .desk)
+                (data.look.hair, data.look.fringe) = (.long, .swept)
+            }
             if value == "rich" {
                 data.balance = 5000
                 data.treat = nil

@@ -14,18 +14,31 @@ struct Decorator: View {
 
     private var changed: Bool {
         let now = studio.data
-        return draft.decor != now.decor || draft.paint != now.paint || draft.wall != now.wall || draft.roomSeat != now.roomSeat
+        return draft.decor != now.decor || draft.paint != now.paint || draft.wall != now.wall || draft.floor != now.floor || draft.floorColour != now.floorColour || draft.roomSeat != now.roomSeat
     }
     var body: some View {
         Page(title: "Decorate", icon: "petal", unsaved: changed, pinned: AnyView(room)) {
             if let selected { controls(selected) } else { Hint("Drag anything to move it. Tap it to change its colour.") }
-            PickerBar(labels: ["Furniture", "Desk things", "Walls"], index: $tab)
-            if tab == 2 { tints("Wall colour", draft.wall) { draft.wall = $0 } } else { tray(tab == 0 ? .furniture : .desktop) }
+            PickerBar(labels: ["Furniture", "Desk", "Floor", "Walls"], index: $tab)
+            switch tab {
+            case 0: tray { $0.zone == .floor }
+            case 1: tray { $0.zone == .small && $0.kind == .desktop }
+            case 2:
+                floors
+                Tints(title: "Floor colour", chosen: draft.floorColour) { draft.floorColour = $0 }
+                Text("Rugs").font(.round(18, .heavy))
+                tray { $0.zone == .rug }
+            default:
+                Tints(title: "Wall colour", chosen: draft.wall) { draft.wall = $0 }
+                Text("On the wall").font(.round(18, .heavy))
+                tray { $0.zone == .wall }
+            }
         }
         .safeAreaInset(edge: .bottom) {
             Action(title: "Save room", symbol: "checkmark") {
                 var next = studio.data
                 (next.decor, next.paint, next.wall, next.roomSeat, next.place) = (draft.decor, draft.paint, draft.wall, draft.roomSeat, .bedroom)
+                (next.floor, next.floorColour) = (draft.floor, draft.floorColour)
                 studio.data = next
                 dismiss()
             }.padding(.horizontal, 21).padding(.vertical, 10).background(Color.paper)
@@ -38,7 +51,7 @@ struct Decorator: View {
             // New things join the ones to choose from. Nothing being moved is lost.
             draft.owned = studio.data.owned
             draft.balance = studio.data.balance
-        }) { Shop(tab: tab == 1 ? 0 : 1, purchasingOnly: true) }
+        }) { Shop(tab: tab == 1 ? 0 : 1, purchasingOnly: true, room: draft) }
     }
 
     // MARK: The room
@@ -119,29 +132,13 @@ struct Decorator: View {
                     withAnimation(.snappy) { draft.putAway(item); selected = nil }
                 }
             }
-            if !item.styles.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(item.styles, id: \.name) { style in
-                        let on = draft.placed(item)?.style == style.id
-                        Button { change(item) { $0.style = style.id } } label: {
-                            VStack(spacing: 3) {
-                                Picture(style.id.map { "\(item.id)-\($0)" } ?? item.id, color: tint(item), width: 62)
-                                Text(style.name).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
-                            }.padding(.vertical, 7).frame(maxWidth: .infinity).tile(on, radius: 14)
-                        }.accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-            }
-            if item.canRecolour { tints("Colour", draft.paint[item.id] ?? 0) { draft.paint[item.id] = $0 == 0 ? nil : $0 } }
+            if !item.styles.isEmpty { Styles(item: item, color: Item.tint(draft.paint[item.id]), chosen: draft.placed(item)?.style) { style in change(item) { $0.style = style } } }
+            if item.canRecolour { Tints(title: "Colour", chosen: draft.paint[item.id] ?? 0) { draft.paint[item.id] = $0 == 0 ? nil : $0 } }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).tile()
     }
     private func change(_ item: Item, _ edit: (inout Placed) -> Void) {
         guard let n = draft.decor.firstIndex(where: { $0.item == item }) else { return }
         edit(&draft.decor[n])
-    }
-    private func tint(_ item: Item) -> UInt32? {
-        let n = draft.paint[item.id] ?? 0
-        return n > 0 && Item.tints.indices.contains(n) ? Item.tints[n].color : nil
     }
     private func button(_ title: String, _ symbol: String, on: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -149,7 +146,53 @@ struct Decorator: View {
                 .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 44).tile(on, radius: 14)
         }.accessibilityAddTraits(on ? .isSelected : [])
     }
-    private func tints(_ title: String, _ chosen: Int, pick: @escaping (Int) -> Void) -> some View {
+    private var floors: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
+            ForEach(Floor.allCases) { floor in
+                let on = draft.floor == floor
+                Button { withAnimation(.snappy) { draft.floor = floor } } label: {
+                    VStack(spacing: 5) {
+                        // The picture is wider than the tile, so it must not decide how wide the tile is.
+                        Color.clear.frame(height: 50)
+                            .overlay { Picture(floor.picture, color: Item.tint(draft.floorColour), width: 210, folder: "Scenes") }
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        Text(floor.title).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
+                    }.padding(7).tile(on, radius: 16)
+                }.accessibilityLabel(floor.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(floor.picture)
+            }
+        }
+    }
+    private func tray(_ wanted: @escaping (Item) -> Bool) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
+            ForEach(Item.allCases.filter { [.furniture, .desktop].contains($0.kind) && wanted($0) && draft.owned.contains($0) }) { item in
+                let on = draft.placed(item) != nil
+                Button {
+                    withAnimation(.snappy) { draft.bringHome(item); selected = item }
+                } label: {
+                    Picture(item.id, color: Item.tint(draft.paint[item.id]), width: 64).frame(height: 66).frame(maxWidth: .infinity).padding(.vertical, 8).tile(selected == item)
+                        .overlay(alignment: .topTrailing) {
+                            if on { Image(systemName: "checkmark.circle.fill").font(.round(15)).foregroundStyle(Color.sea).padding(7) }
+                        }
+                }.accessibilityLabel(item.details.name).accessibilityValue(on ? "In the room" : "").accessibilityIdentifier("tray-" + item.id)
+            }
+            Button { shopping = true } label: {
+                VStack { Sticker("Shop", 38); Text("Shop").font(.round(14)) }.frame(maxWidth: .infinity).frame(height: 82).tile()
+            }
+        }
+    }
+}
+
+extension Item {
+    /// The colour at a position in `tints`. Nil is the way something was painted.
+    static func tint(_ n: Int?) -> UInt32? { n.flatMap { $0 > 0 && tints.indices.contains($0) ? tints[$0].color : nil } }
+}
+
+/// The colours that furniture, floors and walls come in.
+struct Tints: View {
+    let title: String
+    let chosen: Int
+    var pick: (Int) -> Void
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.round(15)).foregroundStyle(Color.malt)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 2)], spacing: 2) {
@@ -160,21 +203,24 @@ struct Decorator: View {
             }
         }
     }
-    private func tray(_ kind: Item.Kind) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 10) {
-            ForEach(Item.allCases.filter { $0.kind == kind && draft.owned.contains($0) }) { item in
-                let on = draft.placed(item) != nil
-                Button {
-                    withAnimation(.snappy) { draft.bringHome(item); selected = item }
-                } label: {
-                    Picture(item.id, color: tint(item), width: 64).frame(height: 66).frame(maxWidth: .infinity).padding(.vertical, 8).tile(selected == item)
-                        .overlay(alignment: .topTrailing) {
-                            if on { Image(systemName: "checkmark.circle.fill").font(.round(15)).foregroundStyle(Color.sea).padding(7) }
-                        }
-                }.accessibilityLabel(item.details.name).accessibilityValue(on ? "In the room" : "").accessibilityIdentifier("tray-" + item.id)
-            }
-            Button { shopping = true } label: {
-                VStack { Sticker("Shop", 38); Text("Shop").font(.round(14)) }.frame(maxWidth: .infinity).frame(height: 82).tile()
+}
+
+/// The patterns that something comes in.
+struct Styles: View {
+    let item: Item
+    var color: UInt32?
+    let chosen: String?
+    var pick: (String?) -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(item.styles, id: \.name) { style in
+                let on = chosen == style.id
+                Button { pick(style.id) } label: {
+                    VStack(spacing: 3) {
+                        Picture(style.id.map { "\(item.id)-\($0)" } ?? item.id, color: color, width: item.zone == .wall ? 44 : 62)
+                        Text(style.name).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
+                    }.padding(.vertical, 7).frame(maxWidth: .infinity).tile(on, radius: 14)
+                }.accessibilityLabel(style.name).accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }

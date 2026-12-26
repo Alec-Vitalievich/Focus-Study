@@ -28,15 +28,23 @@ enum Item: String, Codable, CaseIterable, Identifiable {
     // Added in 2.0.0.
     case lowTable, tatamiBed, kotatsu, wallShelf, makeupTable, chest, floorCushion, rug, foldingScreen, paperLamp
     case onigiri, matcha, dango, taiyaki, berryMilk, ramen, nap
+    // Added in 2.1.0.
+    case sofa, canopyBed, beanbag, desk, piano, armoire, clothesRack, catTower, fireplace, monstera, standMirror, barre
+    case wallArt, wallClock, lanterns
+    case rugCheck, rugCloud, rugBerry, rugBear, rugTatami, rugHeart
+    case teaSet, musicBox, cakeStand, pencilPot
 
     var id: String { rawValue }
     enum Kind: String, CaseIterable { case desktop = "Desk", furniture = "Furniture", outfit = "Clothes", extra = "Extras", treat = "Treats" }
     var kind: Kind {
         switch self {
         case .books, .mug, .lamp, .bunny, .sakura, .fish, .shelf, .kitten, .flowers,
-             .globe, .moon, .tulips, .melon, .pumpkins, .snowglobe, .trophy: return .desktop
+             .globe, .moon, .tulips, .melon, .pumpkins, .snowglobe, .trophy,
+             .teaSet, .musicBox, .cakeStand, .pencilPot: return .desktop
         case .nightstand, .seat, .cabinet, .bookcase, .blossomTree, .surfboard, .toadstool, .twinkle,
-             .lowTable, .tatamiBed, .kotatsu, .wallShelf, .makeupTable, .chest, .floorCushion, .rug, .foldingScreen, .paperLamp: return .furniture
+             .lowTable, .tatamiBed, .kotatsu, .wallShelf, .makeupTable, .chest, .floorCushion, .rug, .foldingScreen, .paperLamp,
+             .sofa, .canopyBed, .beanbag, .desk, .piano, .armoire, .clothesRack, .catTower, .fireplace, .monstera, .standMirror, .barre,
+             .wallArt, .wallClock, .lanterns, .rugCheck, .rugCloud, .rugBerry, .rugBear, .rugTatami, .rugHeart: return .furniture
         case .onigiri, .matcha, .dango, .taiyaki, .berryMilk, .ramen, .nap: return .treat
         case .ears, .headphones, .stars, .crown, .straw, .beret, .earmuffs, .goldStar: return .extra
         default: return .outfit
@@ -109,6 +117,31 @@ enum Item: String, Codable, CaseIterable, Identifiable {
         case .berryMilk: return ("Strawberry milk", 60)
         case .ramen: return ("Ramen", 100)
         case .nap: return ("Little nap", 80)
+        case .sofa: return ("Button sofa", 190)
+        case .canopyBed: return ("Canopy bed", 320)
+        case .beanbag: return ("Smiley beanbag", 90)
+        case .desk: return ("Writing desk", 150)
+        case .piano: return ("Upright piano", 300)
+        case .armoire: return ("Painted wardrobe", 200)
+        case .clothesRack: return ("Clothes rack", 160)
+        case .catTower: return ("Cat tower", 180)
+        case .fireplace: return ("Fireplace", 260)
+        case .monstera: return ("Leafy monstera", 90)
+        case .standMirror: return ("Tall mirror", 110)
+        case .barre: return ("Ballet barre", 140)
+        case .wallArt: return ("Little painting", 80)
+        case .wallClock: return ("Cuckoo clock", 100)
+        case .lanterns: return ("Paper lanterns", 90)
+        case .rugCheck: return ("Checked rug", 90)
+        case .rugCloud: return ("Cloud rug", 100)
+        case .rugBerry: return ("Strawberry rug", 110)
+        case .rugBear: return ("Bear rug", 110)
+        case .rugTatami: return ("Tatami mat", 90)
+        case .rugHeart: return ("Lacy heart rug", 110)
+        case .teaSet: return ("Matcha tea set", 90)
+        case .musicBox: return ("Ballerina music box", 140)
+        case .cakeStand: return ("Cake stand", 90)
+        case .pencilPot: return ("Pencil pot", 40)
         }
     }
     /// Streak gifts can’t be bought.
@@ -176,6 +209,24 @@ struct StreakGift: Equatable {
 enum Slot: String, Codable, CaseIterable, Identifiable {
     case left = "Desk left", right = "Desk right", floor = "Floor left", corner = "Floor right"
     var id: String { rawValue }
+}
+
+/// What My Room’s floor is made of. Each is free, and comes in every colour.
+enum Floor: String, Codable, CaseIterable, Identifiable {
+    case boards, herringbone, tatami, checks, flowers, carpet, meadow
+    var id: String { rawValue }
+    var picture: String { "floor-" + rawValue }
+    var title: String {
+        switch self {
+        case .boards: return "Floorboards"
+        case .herringbone: return "Herringbone"
+        case .tatami: return "Tatami"
+        case .checks: return "Checked tiles"
+        case .flowers: return "Flower tiles"
+        case .carpet: return "Heart carpet"
+        case .meadow: return "Daisy meadow"
+        }
+    }
 }
 
 struct Subject: Identifiable, Codable, Equatable {
@@ -272,6 +323,9 @@ struct Profile: Codable {
     var paint: [String: Int] = [:]
     /// The colour of My Room’s walls, as a position in `Item.tints`.
     var wall = 0
+    var floor = Floor.boards
+    /// The colour of the floor, as a position in `Item.tints`.
+    var floorColour = 0
     /// The furniture your buddy uses in My Room. Without a choice, it’s the one nearest the front.
     var roomSeat: Item?
     /// The seat you chose in each place, by the place’s name.
@@ -476,6 +530,8 @@ extension Profile {
         owned.formUnion(Item.allCases.filter(\.free))
         try c.read(.paint, into: &paint)
         try c.read(.wall, into: &wall)
+        try c.read(.floor, into: &floor)
+        try c.read(.floorColour, into: &floorColour)
         try c.read(.seats, into: &seats)
         try c.read(.treat, into: &treat)
         try c.read(.met, into: &met)
@@ -515,8 +571,8 @@ extension KeyedDecodingContainer {
 struct Backup: Codable {
     static let kind = "PetalStudy.backup"
     var format = Backup.kind
-    /// Version 2 can hold things that apps before 2.0.0 don’t know.
-    var version = 2
+    /// Version 2 can hold things that apps before 2.0.0 don’t know, and version 3 those from 2.1.0.
+    var version = 3
     var profile: Profile
 
     enum Problem: LocalizedError {
@@ -532,7 +588,7 @@ struct Backup: Codable {
     static func read(_ bytes: Data) throws -> Profile {
         struct Header: Decodable { var format: String; var version: Int }
         guard let header = try? JSONDecoder().decode(Header.self, from: bytes), header.format == kind else { throw Problem.notABackup }
-        guard (1...2).contains(header.version) else { throw Problem.newer }
+        guard (1...3).contains(header.version) else { throw Problem.newer }
         guard var p = try? JSONDecoder().decode(Backup.self, from: bytes).profile, p.usable else { throw Problem.damaged }
         // A running timer, app blocking and iCloud sharing belong to the old device.
         p.current = nil
