@@ -45,6 +45,8 @@ struct RoomScene: View {
         ZStack {
             Picture(data.place.rawValue, color: data.place == .bedroom ? tint(data.wall) : nil, width: width, folder: "Scenes")
             if data.place == .bedroom {
+                // The floor is the front two fifths of the room.
+                Picture(data.floor.picture, color: tint(data.floorColour), width: width, folder: "Scenes").position(x: width / 2, y: height - width * 533 / 4000)
                 Picture("window-" + outlook.rawValue, width: width * 0.26, folder: "Scenes").position(x: width / 2, y: height * 0.265)
             }
             Color.dusk
@@ -167,7 +169,6 @@ struct Room: View {
     /// Space at the top and bottom that buttons cover.
     var top: CGFloat = 0
     var bottom: CGFloat = 0
-    var edit: () -> Void
     var sit: (Int) -> Void
     var music: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -315,7 +316,7 @@ struct Room: View {
                     }
                 }
             }
-            head("Customize character", id: "me", data.sitting, width, height, action: edit)
+            head("Say hello to \(data.name)", id: "me", data.sitting, width, height, action: giggle)
         }.frame(width: width, height: height)
     }
     /// The middle and the size are in points, inside the whole room.
@@ -335,8 +336,35 @@ struct Room: View {
     private func tapped(_ item: Item) {
         taps[item.id, default: 0] += 1
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        if item == .musicBox {
+            say(item.details.name, data.music ? "Shh. Quiet time." : "A little ballet to study by.", above(item))
+            music()
+        } else if let line = item.line { say(item.details.name, line, above(item)) }
         guard item.glows else { return }
         withAnimation(.easeInOut) { if lit.contains(item) { lit.remove(item) } else { lit.insert(item) } }
+    }
+    private func above(_ item: Item) -> Spot {
+        guard let thing = data.placed(item) else { return Spot(x: 0.5, y: 0.5) }
+        let (spot, scale) = data.standing(thing)
+        return Spot(x: spot.x, y: spot.y - item.width * scale * Painter.shared.ratio(thing.picture) * 1.5)
+    }
+    /// Your buddy waves or cheers when you tap them.
+    private func giggle() {
+        let turn = taps[RoomScene.me, default: 0]
+        taps[RoomScene.me] = turn + 1
+        let lines: [String]
+        if data.mode == .rest { lines = ["Mmm, this is nice.", "Stretch with me!", "Five more sips.", "Wiggle those toes."] }
+        else if data.current == nil { lines = ["Hi! Where shall we start?", "One little page first?", "Hee hee, that tickles!", "I sharpened the pencils."] }
+        else { lines = ["We’re doing so well.", "Ooh, a good bit!", "Back to it, study buddy!", "Hee hee. Focus!"] }
+        let mood: Buddy.Mood = turn % 2 == 0 ? .wave : .cheer
+        moods[RoomScene.me] = mood
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        let at = data.sitting
+        say(data.name.isEmpty ? "Your buddy" : data.name, lines[turn % lines.count], Spot(x: at.x, y: at.y - at.width * 1.5))
+        Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            if taps[RoomScene.me] == turn + 1 { moods[RoomScene.me] = nil }
+        }
     }
     private func tapped(_ sight: Sight, _ tall: Double) {
         let turn = taps[sight.id, default: 0]

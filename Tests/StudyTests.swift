@@ -32,9 +32,9 @@ func checkSaves() throws {
     precondition(last.name == "Clover" && last.balance == 430 && last.place == .tea && last.gifts == [3] && last.drift == .butterflies && last.hasSet(.spring) && last.usable)
     precondition(last.look.skin == 0x98593B && last.look.hair == .waves && last.look.color == 0xEE9CB0 && last.look.eyes == .lashes && last.look.tie == .bow)
     precondition(last.look.outfit == .kimono && last.look.extra == .headphones && last.streak(at: Date(timeIntervalSinceReferenceDate: 820002000)).best == 1)
-    precondition(Set(last.decor.map(\.item)) == [.lowTable, .seat, .blossomTree, .moon, .tulips] && last.placed(.moon)?.on == .lowTable && last.music && last.tune == nil)
+    precondition(Set(last.decor.map(\.item)) == [.lowTable, .seat, .blossomTree, .moon, .tulips] && last.placed(.moon)?.on == .lowTable && last.music && last.tune == nil && last.floor == .boards && last.floorColour == 0)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 30)
+    precondition(Mirror(reflecting: p).children.count == 32)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -59,6 +59,7 @@ func checkBackup() throws {
     p.seats = ["Tea": 5]
     p.met = ["sol": 4]
     p.roomSeat = .lowTable
+    (p.floor, p.floorColour) = (.checks, 4)
     p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
     _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
@@ -69,6 +70,9 @@ func checkBackup() throws {
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
     precondition(back.balance == p.balance && back.owned == p.owned && back.decor == p.decor && back.subjects == p.subjects)
     precondition(back.wall == 3 && back.paint == p.paint && back.seats == p.seats && back.met == p.met && back.roomSeat == .lowTable)
+    precondition(back.floor == .checks && back.floorColour == 4 && Profile().floor == .boards)
+    // Backups from 2.0.0 still open.
+    precondition((try? Backup.read(JSONEncoder().encode(Backup(version: 2, profile: p)))) != nil)
     precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && !back.sharing && !back.blocking)
     precondition(p.goals.count == 2 && back.goals == p.goals)
     for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
@@ -76,7 +80,7 @@ func checkBackup() throws {
         wrong.goals = goals
         precondition(isRejected(Backup(profile: wrong)))
     }
-    precondition(isRejected(Backup(version: 3, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
+    precondition(isRejected(Backup(version: 4, profile: p)) && isRejected(Backup(format: "Other", profile: p)))
     var broken = p
     broken.selected = UUID()
     precondition(isRejected(Backup(profile: broken)))

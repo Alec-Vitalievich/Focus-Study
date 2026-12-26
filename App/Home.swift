@@ -37,7 +37,9 @@ struct Home: View {
             let tablet = w >= 600
             let small = h < 755 || w < 360
             let nav = (small ? 67.0 : tablet ? 91 : 76) + max(safe.bottom - 4, 8)
-            let tray = (small ? 283.0 : tablet ? 367 : 323) + nav
+            // A small strip while the timer runs, so the room and your buddy get the rest of the screen.
+            let running = studio.data.current != nil
+            let tray = (running ? (small ? 98.0 : tablet ? 124 : 112) : small ? 283 : tablet ? 367 : 323) + nav
             ScrollView(.vertical) {
             ZStack(alignment: .top) {
                 Color.paper
@@ -63,7 +65,9 @@ struct Home: View {
                     stage(top: safe.top, inset: tablet ? 32 : 16, bottom: 34)
                         .frame(width: w, height: height + 34)
                     VStack(spacing: 0) {
-                        TimerTray(compact: small, big: tablet)
+                        Group {
+                            if running { SessionStrip(compact: small) } else { TimerTray(compact: small, big: tablet) }
+                        }.transition(.opacity)
                             .frame(maxWidth: tablet ? 510 : 456).frame(height: tray - nav)
                         Dock(small: small).frame(height: small ? 67 : tablet ? 91 : 76)
                         Spacer(minLength: 0)
@@ -77,6 +81,7 @@ struct Home: View {
                     .offset(y: height)
                 }
             }
+            .animation(.smooth(duration: 0.5), value: running)
             .frame(width: w, height: h)
             }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea().modifier(ClearTop())
         }
@@ -126,7 +131,7 @@ struct Home: View {
 
     func stage(top: CGFloat, inset: CGFloat, bottom: CGFloat = 0) -> some View {
         ZStack {
-            Room(data: studio.data, top: top + 50, bottom: bottom + 52, edit: { studio.panel = .avatar },
+            Room(data: studio.data, top: top + 50, bottom: bottom + 52,
                  sit: { seat in withAnimation(.snappy) { studio.data.seats[studio.data.place.rawValue] = seat } }, music: { studio.data.music.toggle() })
             // Keeps the clock readable over the painting.
             LinearGradient(colors: [.paper.opacity(0.85), .paper.opacity(0.6), .paper.opacity(0)], startPoint: .top, endPoint: .bottom)
@@ -211,6 +216,70 @@ private struct GoalPill: View {
             }.font(.round(13, .heavy)).lineLimit(1).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
         }.accessibilityLabel(today.met ? "Daily goal met, \(timeText(today.seconds)) today. Open journal" : "Daily goal, \(today.text) today. Open journal")
             .accessibilityIdentifier("goal")
+    }
+}
+
+/// The running timer in one line, with the room above it.
+private struct SessionStrip: View {
+    @EnvironmentObject private var studio: Studio
+    @State private var askStop = false
+    let compact: Bool
+    private var focus: Bool { studio.data.mode == .focus }
+    var body: some View {
+        // The timer can end while this fades out.
+        if let run = studio.data.current { strip(run) } else { Color.clear }
+    }
+    private func strip(_ run: Run) -> some View {
+        let paused = run.started == nil
+        return TimelineView(.periodic(from: .now, by: 0.5)) { tick in
+            let left = run.remaining(tick.date)
+            VStack(spacing: compact ? 7 : 10) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 5) {
+                            Sticker(focus ? "book" : "cup", 19)
+                            Text(paused ? "Paused" : focus ? "Focusing" : "On a break").font(.round(14, .heavy))
+                        }
+                        Text(clockText(left)).font(.round(compact ? 37 : 42, .heavy)).monospacedDigit().tracking(-1.2)
+                            .accessibilityLabel("\(clockText(left)) remaining").accessibilityIdentifier("time")
+                    }.fixedSize()
+                    Spacer(minLength: 4)
+                    details(run, tick.date)
+                    Button { studio.togglePause() } label: {
+                        Image(systemName: paused ? "play.fill" : "pause.fill").font(.round(20, .heavy)).foregroundStyle(.white)
+                            .frame(width: 50, height: 50).background(focus ? Color.roseFill : Color.seaFill, in: Circle())
+                    }.accessibilityLabel(paused ? "Resume" : "Pause")
+                    Button { askStop = true } label: {
+                        Image(systemName: "stop.fill").font(.round(16)).frame(width: 44, height: 44).tile(radius: 22)
+                    }.accessibilityLabel("End session")
+                }.lineLimit(1)
+                GeometryReader { geometry in
+                    Capsule().fill(Color.edge.opacity(0.65)).overlay(alignment: .leading) {
+                        Capsule().fill(focus ? Color.coral : Color.sea).frame(width: max(6, geometry.size.width * (1 - left / run.duration)))
+                    }
+                }.frame(height: 6)
+            }
+        }.padding(.horizontal, 22).padding(.top, compact ? 10 : 14)
+            .alert("End this session?", isPresented: $askStop) {
+                Button("Keep going", role: .cancel) {}
+                Button("End session", role: .destructive) { studio.finish() }
+            } message: { Text(focus ? "Your study time and earned coins will be saved." : "You can start another timer whenever you like.") }
+    }
+    @ViewBuilder private func details(_ run: Run, _ now: Date) -> some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            if let partner = run.companion { Text("with \(partner)").font(.round(13)).foregroundStyle(Color.malt) }
+            if focus {
+                HStack(spacing: 5) {
+                    if run.protected { Image(systemName: "shield.fill").font(.round(13)).foregroundStyle(Color.sea).accessibilityLabel("App block bonus") }
+                    CoinCount(amount: studio.data.coinsSoFar(run, at: now), size: 15).accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(coinText(studio.data.coinsSoFar(run, at: now))) earned")
+                }
+                HStack(spacing: 5) {
+                    Circle().fill(Color(hex: studio.data.subject.color)).frame(width: 9, height: 9)
+                    Text(studio.data.subject.name).font(.round(13)).minimumScaleFactor(0.8)
+                }.foregroundStyle(Color.malt)
+            } else if let treat = studio.data.treat { Sticker(treat.id, 34) }
+        }.padding(.trailing, 2)
     }
 }
 

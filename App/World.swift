@@ -236,15 +236,15 @@ extension Item {
     enum Perch { case behind, upon }
     var zone: Zone {
         switch self {
-        case .rug: return .rug
-        case .wallShelf: return .wall
+        case .rug, .rugCheck, .rugCloud, .rugBerry, .rugBear, .rugTatami, .rugHeart: return .rug
+        case .wallShelf, .wallArt, .wallClock, .lanterns: return .wall
         default: return kind == .desktop ? .small : .floor
         }
     }
     var perch: Perch? {
         switch self {
-        case .lowTable, .kotatsu, .makeupTable: return .behind
-        case .seat, .tatamiBed, .floorCushion: return .upon
+        case .lowTable, .kotatsu, .makeupTable, .desk: return .behind
+        case .seat, .tatamiBed, .floorCushion, .sofa, .canopyBed, .beanbag: return .upon
         default: return nil
         }
     }
@@ -256,26 +256,86 @@ extension Item {
         case .makeupTable: return 0.44
         case .wallShelf: return 0.2
         case .chest: return 0.8
+        case .desk: return 0.62
+        case .piano: return 0.81
+        case .fireplace: return 0.77
         default: return nil
+        }
+    }
+    /// How far down the picture its top reaches. Tables show much more of it than shelves do.
+    var topEdge: Double {
+        guard let top else { return 0 }
+        switch self {
+        case .wallShelf, .chest, .piano, .fireplace: return top - 0.08
+        case .desk: return top - 0.16
+        default: return top * 0.62
+        }
+    }
+    /// What it says when it’s tapped in the room.
+    var line: String? {
+        switch self {
+        case .teaSet: return "Whisk, whisk, whisk…"
+        case .piano: return "Plink, plonk, plink!"
+        case .catTower, .kitten: return "Purr…"
+        case .wallClock: return "Cuckoo! Cuckoo!"
+        case .barre: return "First position, and plié…"
+        case .standMirror, .makeupTable: return "Looking lovely today."
+        case .monstera: return "A brand new leaf!"
+        case .cakeStand: return "Just one more. For studying."
+        case .fish: return "Blub."
+        default: return nil
+        }
+    }
+    /// The parts of the shop’s furniture page, and of the room decorator.
+    enum Group: String, CaseIterable, Identifiable {
+        case seats = "Beds and seats", tables = "Tables", storage = "Storage", cosy = "Cosy corners", wall = "On the wall", rugs = "Rugs"
+        var id: String { rawValue }
+    }
+    var group: Group {
+        switch zone {
+        case .rug: return .rugs
+        case .wall: return .wall
+        default: break
+        }
+        switch self {
+        case .lowTable, .kotatsu, .makeupTable, .desk: return .tables
+        case .seat, .tatamiBed, .floorCushion, .sofa, .canopyBed, .beanbag: return .seats
+        case .cabinet, .bookcase, .chest, .armoire, .clothesRack: return .storage
+        default: return .cosy
         }
     }
     /// How far off the floor the shoes are for someone sitting on it, in its own widths.
     var lift: Double {
         switch self {
         case .seat: return 0.12
-        case .tatamiBed: return 0.06
+        case .sofa: return 0.08
+        case .beanbag: return 0.1
+        case .tatamiBed, .canopyBed: return 0.06
         default: return -0.02
         }
     }
     /// The mirror is on the left of the make-up table, so a buddy sits to the right.
     var aside: Double { self == .makeupTable ? 0.16 : 0 }
     /// These light up when tapped.
-    var glows: Bool { [.lamp, .moon, .nightstand, .paperLamp, .twinkle, .toadstool, .snowglobe].contains(self) }
+    var glows: Bool { [.lamp, .moon, .nightstand, .paperLamp, .twinkle, .toadstool, .snowglobe, .fireplace, .lanterns].contains(self) }
     /// Its width at the front of the room, where the whole room is 1 wide.
     var width: Double {
         switch self {
-        case .rug: return 0.46
-        case .tatamiBed: return 0.42
+        case .rug, .rugCheck, .rugCloud, .rugTatami: return 0.46
+        case .canopyBed, .rugBerry, .rugBear: return 0.44
+        case .tatamiBed, .barre, .lanterns: return 0.42
+        case .sofa, .rugHeart: return 0.38
+        case .desk: return 0.35
+        case .fireplace: return 0.33
+        case .piano: return 0.31
+        case .clothesRack: return 0.28
+        case .monstera: return 0.26
+        case .armoire: return 0.25
+        case .catTower: return 0.2
+        case .beanbag: return 0.19
+        case .standMirror, .teaSet: return 0.16
+        case .wallArt: return 0.13
+        case .wallClock: return 0.12
         case .lowTable, .kotatsu, .makeupTable, .foldingScreen: return 0.32
         case .bookcase, .blossomTree, .twinkle: return 0.29
         case .cabinet, .chest: return 0.27
@@ -284,14 +344,18 @@ extension Item {
         case .nightstand, .toadstool: return 0.19
         case .floorCushion: return 0.17
         case .surfboard, .paperLamp: return 0.16
-        case .mug: return 0.065
+        case .mug, .pencilPot: return 0.065
         case .lamp, .sakura, .flowers, .shelf: return 0.11
         default: return 0.09
         }
     }
     /// Patterns to choose from. The first is the one it came with.
     var styles: [(name: String, id: String?)] {
-        self == .tatamiBed ? [("Flowers", nil), ("Stars", "stars"), ("Clouds", "clouds"), ("Checks", "checks")] : []
+        switch self {
+        case .tatamiBed: return [("Flowers", nil), ("Stars", "stars"), ("Clouds", "clouds"), ("Checks", "checks")]
+        case .wallArt: return [("Swan", nil), ("Flowers", "flowers"), ("Cat", "cat")]
+        default: return []
+        }
     }
     var canRecolour: Bool { kind == .furniture }
     /// The first is the way it was painted.
@@ -339,9 +403,9 @@ extension Profile {
                 let (base, scale) = standing(host)
                 let width = host.item.width * scale
                 let x = (spot.x - base.x) / width, y = (base.y - spot.y) / (width * 1.5)
-                if abs(x) <= 0.5, y > top * 0.35, y < top + 0.22 {
+                if abs(x) <= 0.5, y > host.item.topEdge - 0.1, y < top + 0.22 {
                     next.on = host.item
-                    next.spot = Spot(x: min(0.42, max(-0.42, x)), y: min(top - 0.03, max(top * 0.62, y)))
+                    next.spot = Spot(x: min(0.42, max(-0.42, x)), y: min(top - 0.03, max(host.item.topEdge, y)))
                     break
                 }
             }
@@ -352,7 +416,9 @@ extension Profile {
     /// Puts something new in the room, somewhere sensible.
     mutating func bringHome(_ item: Item) {
         guard placed(item) == nil else { return }
-        if item.zone == .small, let table = decor.first(where: { $0.item.top != nil && $0.on == nil }) {
+        let tables = decor.filter { $0.item.top != nil && $0.on == nil }
+        // Your buddy’s own table comes first.
+        if item.zone == .small, let table = tables.first(where: { $0.item == homeSeat?.item }) ?? tables.first {
             let taken = decor.filter { $0.on == table.item }.map(\.spot.x)
             let x = [-0.34, 0.34, -0.18, 0.18].first { x in !taken.contains { abs($0 - x) < 0.12 } } ?? 0
             decor.append(Placed(item: item, spot: Spot(x: x, y: (table.item.top ?? 0.3) - 0.06), on: table.item))
