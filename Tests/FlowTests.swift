@@ -10,13 +10,21 @@ import XCTest
     }
     func tap(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[title].firstMatch
-        for _ in 0..<5 where !button.waitForExistence(timeout: 3) || !button.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<5 {
+            // Stop as soon as it can be touched: a speech bubble only stays for six seconds.
+            if button.waitForExistence(timeout: 3) && button.isHittable { break }
+            app.swipeUp(velocity: .slow)
+        }
         XCTAssertTrue(button.exists, "Missing \(title)", file: file, line: line)
         button.tap()
     }
     /// The first button whose identifier starts like this and can be touched.
     func first(_ start: String) -> XCUIElement? {
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", start)).allElementsBoundByIndex.first { $0.isHittable }
+        // The room is wider than the screen, and asking whether something off the screen is hittable fails the test.
+        let screen = app.frame
+        return app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", start)).allElementsBoundByIndex.first {
+            screen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) && $0.isHittable
+        }
     }
     func walk(to place: String, title: String) {
         tap("Town")
