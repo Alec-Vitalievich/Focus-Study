@@ -25,7 +25,7 @@ async function check(){
   } catch { /* Keep the static installation links available offline. */ }
 }
 check();
-const titles=["My Room", "The café", "The town map", "Decorating", "My buddy"];
+const titles=["My Room", "The café", "The town map", "Decorating", "My buddy", "A study session", "Preview before buying"];
 let i=1;
 function show(delta){
  i=(i+delta+titles.length)%titles.length;
