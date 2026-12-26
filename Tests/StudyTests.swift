@@ -33,6 +33,10 @@ func checkSaves() throws {
     precondition(last.look.skin == 0x98593B && last.look.hair == .waves && last.look.color == 0xEE9CB0 && last.look.eyes == .lashes && last.look.tie == .bow)
     precondition(last.look.outfit == .kimono && last.look.extra == .headphones && last.streak(at: Date(timeIntervalSinceReferenceDate: 820002000)).best == 1)
     precondition(Set(last.decor.map(\.item)) == [.lowTable, .seat, .blossomTree, .moon, .tulips] && last.placed(.moon)?.on == .lowTable && last.music && last.tune == nil && last.floor == .boards && last.floorColour == 0)
+    let town = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent("2.0.0.json")))
+    precondition(town.name == "Hazel" && town.balance == 610 && town.wall == 3 && town.paint == ["tatamiBed": 2] && town.roomSeat == .tatamiBed && town.treat == .matcha)
+    precondition(town.decor.count == 6 && town.placed(.lamp)?.on == .lowTable && town.placed(.tatamiBed)?.spot == Spot(x: 0.2, y: 0.85) && town.seats == ["Tea": 5])
+    precondition(town.look.hair == .long && town.look.fringe == .swept && town.floor == .boards && town.floorColour == 0 && town.usable)
     // Every property must be read back, so a new one has to be added to init(from:).
     precondition(Mirror(reflecting: p).children.count == 32)
 
