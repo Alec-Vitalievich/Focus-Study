@@ -1,0 +1,75 @@
+{
+ "note": "Licences are as written on each IMSLP page. No audio was downloaded: IMSLP's robots.txt disallows its download addresses (/wiki/Special:) for automated visitors. A person can download each one from its page in a browser.",
+ "recordings": [
+  {
+   "imslp": 917973,
+   "title": "Swan Lake, suite",
+   "composer": "Tchaikovsky",
+   "performer": "Gene Gajewski (synthesised: Dorico, Iconica, HaLion)",
+   "length": "24:13",
+   "licence": "Creative Commons Zero 1.0",
+   "page": "https://imslp.org/wiki/Swan_Lake_(suite),_Op.20a_(Tchaikovsky,_Pyotr)",
+   "downloaded": false
+  },
+  {
+   "imslp": 846402,
+   "title": "Mini-Suite from 'Swan Lake'",
+   "composer": "Tchaikovsky, arr. De Bra",
+   "performer": "Paul De Bra (accordions)",
+   "length": "7:12",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/Mini-Suite_from_%27Swan_Lake%27_(De_Bra,_Paul)",
+   "downloaded": false
+  },
+  {
+   "imslp": 870771,
+   "title": "The Sleeping Beauty",
+   "composer": "Tchaikovsky",
+   "performer": "Paul De Bra (4 accordions and bass accordion)",
+   "length": "4:40",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/The_Sleeping_Beauty_(suite),_Op.66a_(Tchaikovsky,_Pyotr)",
+   "downloaded": false
+  },
+  {
+   "imslp": 818176,
+   "title": "Coppélia, Valse",
+   "composer": "Delibes",
+   "performer": "Paul De Bra (accordions)",
+   "length": "3:23",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/Copp%C3%A9lia_(Delibes,_L%C3%A9o)",
+   "downloaded": false
+  },
+  {
+   "imslp": 549297,
+   "title": "The Nutcracker, Danse de la Fée-Dragée",
+   "composer": "Tchaikovsky",
+   "performer": "Quinn Mason (electronics, Virtual Symphony Orchestra), 2018",
+   "length": "2:14",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr)",
+   "downloaded": false
+  },
+  {
+   "imslp": 549301,
+   "title": "The Nutcracker, Danse des mirlitons",
+   "composer": "Tchaikovsky",
+   "performer": "Quinn Mason (electronics, Virtual Symphony Orchestra), 2018",
+   "length": "2:17",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr)",
+   "downloaded": false
+  },
+  {
+   "imslp": 549302,
+   "title": "The Nutcracker, Valse des fleurs",
+   "composer": "Tchaikovsky",
+   "performer": "Quinn Mason (electronics, Virtual Symphony Orchestra), 2018",
+   "length": "6:52",
+   "licence": "Creative Commons Attribution 4.0",
+   "page": "https://imslp.org/wiki/The_Nutcracker_(suite),_Op.71a_(Tchaikovsky,_Pyotr)",
+   "downloaded": false
+  }
+ ]
+}
