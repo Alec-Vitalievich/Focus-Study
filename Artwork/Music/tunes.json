@@ -1,0 +1,44 @@
+[
+  {
+    "id": "swan-lake",
+    "title": "Swan Lake suite",
+    "ballet": "Swan Lake",
+    "composer": "Pyotr Tchaikovsky",
+    "credit": "Arranged and performed on accordions by Paul De Bra (de-bra.nl), CC BY 4.0, volume evened out."
+  },
+  {
+    "id": "sugar-plum-fairy",
+    "title": "Dance of the Sugar Plum Fairy",
+    "ballet": "The Nutcracker",
+    "composer": "Pyotr Tchaikovsky",
+    "credit": "Performed by Kevin MacLeod (incompetech.com), CC BY 3.0, volume evened out."
+  },
+  {
+    "id": "waltz-of-the-flowers",
+    "title": "Waltz of the Flowers",
+    "ballet": "The Nutcracker",
+    "composer": "Pyotr Tchaikovsky",
+    "credit": "Performed by the United States Air Force Concert Band, arranged by Lawrence Odom, public domain."
+  },
+  {
+    "id": "coppelia-waltz",
+    "title": "Coppélia waltz",
+    "ballet": "Coppélia",
+    "composer": "Léo Delibes",
+    "credit": "Arranged and performed on accordions by Paul De Bra (de-bra.nl), CC BY 4.0, volume evened out."
+  },
+  {
+    "id": "sleeping-beauty-waltz",
+    "title": "Sleeping Beauty waltz",
+    "ballet": "The Sleeping Beauty",
+    "composer": "Pyotr Tchaikovsky",
+    "credit": "Arranged and performed on accordions by Paul De Bra (de-bra.nl), CC BY 4.0, volume evened out."
+  },
+  {
+    "id": "sylvia-pizzicato",
+    "title": "Pizzicato",
+    "ballet": "Sylvia",
+    "composer": "Léo Delibes",
+    "credit": "Performed by Kevin MacLeod (incompetech.com), CC BY 3.0, volume evened out."
+  }
+]
