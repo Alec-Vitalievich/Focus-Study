@@ -477,8 +477,10 @@ import XCTest
         shot("Rounds stopped")
         let next = app.textFields["nextStep"].firstMatch
         XCTAssertEqual(next.value as? String, "Chapter 4, question 7")
-        next.tap()
+        // At the end of the field: a touch in the middle would put the cursor between the words.
+        next.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         next.typeText(" and 8")
+        XCTAssertEqual(next.value as? String, "Chapter 4, question 7 and 8")
         shot("Next step, typing")
         for _ in 0..<3 where !app.buttons["Done"].firstMatch.isHittable { app.swipeUp() }
         app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'done'")).firstMatch.tap()

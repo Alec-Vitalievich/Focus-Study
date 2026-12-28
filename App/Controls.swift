@@ -178,6 +178,7 @@ struct Reward: View {
 /// A line to come back to. Your buddy says it when the next session on this task starts.
 private struct NextStep: View {
     @EnvironmentObject var studio: Studio
+    @Environment(\.scenePhase) private var phase
     let subject: UUID
     @State private var note = ""
     var body: some View {
@@ -187,9 +188,11 @@ private struct NextStep: View {
                 .onChange(of: note) { _, text in note = String(text.prefix(120)) }.accessibilityIdentifier("nextStep")
         }
         .onAppear { note = studio.data.subjects.first { $0.id == subject }?.note ?? "" }
-        // Saving writes the whole journal, so it waits until the page closes.
-        .onDisappear { studio.data.setNote(note, for: subject) }
+        // Saving writes the whole journal, so it waits until the line is finished, the page closes or the app does.
+        .onSubmit(save).onDisappear(perform: save)
+        .onChange(of: phase) { _, now in if now != .active { save() } }
     }
+    private func save() { studio.data.setNote(note, for: subject) }
 }
 
 struct BackupFile: FileDocument {
