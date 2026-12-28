@@ -13,14 +13,19 @@ on:
         description: Also install over the last release and open a save from it
         type: boolean
         default: true
+      computer:
+        description: Try another one when none of these come free
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref }}-${{ inputs.computer }}
   cancel-in-progress: true
 jobs:
   iphone:
-    runs-on: macos-26
+    runs-on: ${{ inputs.computer }}
     timeout-minutes: 120
     # One computer for everything: a second one can take a long time to come free.
     steps:
