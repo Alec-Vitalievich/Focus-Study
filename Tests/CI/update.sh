@@ -14,9 +14,12 @@ mkdir -p "$folder"
 cp Tests/Saves/2.1.0.json "$folder/Study.json"
 xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/$products"
 # The first launch can take a while here.
-xcrun simctl launch "$DEVICE" $id
+launched="$(xcrun simctl launch "$DEVICE" $id)"
 for _ in {1..30}; do sleep 4; grep -q '"balance":820' "$(xcrun simctl get_app_container "$DEVICE" $id data)/Library/Application Support/Study.json" && break; done
 sleep 4
+ps -p "${launched##* }" -o pid,etime,time,command | cut -c1-150 || echo "The app isn’t running."
+sample "${launched##* }" 2 2>/dev/null | grep -A45 'Call graph' | cut -c1-190 || true
+xcrun simctl spawn "$DEVICE" log show --last 4m --style compact --predicate 'process == "PetalStudy" AND messageType >= 16' 2>/dev/null | tail -25 | cut -c1-300 || true
 mkdir -p "$RUNNER_TEMP/shots"
 xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/Updated.png"
 xcrun simctl terminate "$DEVICE" $id

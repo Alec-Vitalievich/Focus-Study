@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       tests:
-        description: UI tests to run, with spaces between them. Empty runs them all.
+        description: UI tests to run, with spaces between them. Empty runs them all, and none skips them.
         default: ''
       small:
-        description: UI tests to run on the small iPhone. Empty skips it.
+        description: UI tests to run on the small iPhone. None skips them.
         default: testRounds testRoundsMenuAndNote testExams testQuietPhone testSmallTimerAndHello
       update:
         description: Also install over the last release and open a save from it
@@ -43,12 +43,12 @@ jobs:
         if: ${{ inputs.update }}
         run: bash Tests/CI/update.sh
       - name: iPhone 17
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.tests != 'none' }}
         env:
           TESTS: ${{ inputs.tests }}
         run: bash Tests/CI/screens.sh iphone "$DEVICE"
       - name: iPhone SE
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.small != '' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.small != 'none' }}
         env:
           TESTS: ${{ inputs.small }}
         run: |
