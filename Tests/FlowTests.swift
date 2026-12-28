@@ -503,6 +503,9 @@ import XCTest
         let allow = springboard.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 6) { allow.tap() }
         XCTAssertEqual(toggle.value as? String, "1")
+        // A reward waits for open settings, so close them.
+        tap("Close")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
         func arrives(_ title: String) {
             let words = NSPredicate(format: "label CONTAINS %@", title)

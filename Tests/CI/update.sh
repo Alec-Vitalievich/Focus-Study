@@ -13,7 +13,10 @@ folder="$(xcrun simctl get_app_container "$DEVICE" $id data)/Library/Application
 mkdir -p "$folder"
 cp Tests/Saves/2.1.0.json "$folder/Study.json"
 xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/$products"
-xcrun simctl launch "$DEVICE" $id; sleep 8
+# The first launch can take a while here.
+xcrun simctl launch "$DEVICE" $id
+for _ in {1..30}; do sleep 4; grep -q '"balance":820' "$(xcrun simctl get_app_container "$DEVICE" $id data)/Library/Application Support/Study.json" && break; done
+sleep 4
 mkdir -p "$RUNNER_TEMP/shots"
 xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/Updated.png"
 xcrun simctl terminate "$DEVICE" $id
