@@ -29,7 +29,9 @@ new, old = (json.load(open(f)) for f in sys.argv[1:])
 assert new["balance"] == 820 and len(new["history"]) == 2 and "current" not in new, (new["balance"], len(new["history"]))
 assert new["rounds"] == 1 and new["exams"] == []
 for key in old:
-    if key not in ("balance", "history", "current", "owned"): assert new[key] == old[key], key
+    if key not in ("balance", "history", "current", "owned", "met"): assert new[key] == old[key], key
+# The finished timer counts as a session with whoever sat at the same table.
+assert all(new["met"][name] - count in (0, 1) for name, count in old["met"].items()), new["met"]
 assert set(new["owned"]) >= set(old["owned"])
 print("The save from 2.1.0 came through, with the coins from its timer.")
 P
