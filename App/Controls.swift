@@ -54,7 +54,7 @@ struct Subjects: View {
                     .focused($field).submitLabel(.done).padding().tile()
                     .onChange(of: draft.name) { _, s in draft.name = String(s.prefix(42)) }
                 if duplicate { Text("That name is already in use.").foregroundStyle(Color.rose) }
-                Text("Tag color").font(.round(17))
+                Text("Tag colour").font(.round(17))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
                     ForEach(Subject.palette, id: \.self) { c in
                         Button { draft.color = c } label: {
@@ -64,10 +64,15 @@ struct Subjects: View {
                             .accessibilityAddTraits(c == draft.color ? .isSelected : [])
                     }
                 }
+                Text("Where to start next time").font(.round(17))
+                TextField("e.g. Chapter 4, question 7", text: Binding(get: { draft.note ?? "" }, set: { draft.note = String($0.prefix(120)) }))
+                    .submitLabel(.done).padding().tile()
                 Action(title: "Save and select", symbol: "checkmark") {
                     draft.name = trimmed
+                    let note = draft.note ?? ""
                     if let index { studio.data.subjects[index] = draft }
                     else { studio.data.subjects.append(draft) }
+                    studio.data.setNote(note, for: draft.id)
                     studio.data.selected = draft.id
                     dismiss()
                 }.disabled(trimmed.isEmpty || duplicate)
@@ -92,7 +97,10 @@ struct Subjects: View {
                         } label: {
                             HStack {
                                 Circle().fill(Color(hex: item.color)).frame(width: 16,height: 16)
-                                Text(item.name).multilineTextAlignment(.leading)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.name)
+                                    if let note = item.note { Text("Next: " + note).font(.round(14)).foregroundStyle(Color.malt).lineLimit(2) }
+                                }.multilineTextAlignment(.leading)
                                 Spacer()
                                 if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.rose) }
                             }.padding(.vertical, 18)
@@ -136,13 +144,15 @@ struct Reward: View {
     var body: some View {
         if let receipt = studio.receipt {
             let run = receipt.run
-            let focus = run.mode == .focus
-            let full = run.earnedTime + 0.01 >= run.duration
+            // Rounds that stop during a break still have study to show.
+            let focus = run.mode == .focus || receipt.studied > 0
+            let full = run.earnedTime + 0.01 >= run.duration && (run.rounds.map { $0.number == $0.count } ?? true)
+            let subject = studio.data.subjects.first { $0.id == run.subject }?.name ?? ""
             Page(title: focus ? (full ? "Great work!" : "Study saved") : "Break finished", icon: "petal") {
                 VStack(spacing: 10) {
                     Sticker(focus ? "coin" : "cup", 81)
                     Text(focus ? "+\(coinText(receipt.coins))" : "Welcome back").font(.round(30, .heavy))
-                    Text(focus ? "\(timeText(run.earnedTime)) on \(studio.data.subject.name)" : "\(timeText(run.earnedTime)) of rest")
+                    Text(focus ? "\(timeText(receipt.studied)) on \(subject)" : "\(timeText(run.earnedTime)) of rest")
                         .multilineTextAlignment(.center).foregroundStyle(Color.malt)
                     if let goal = receipt.goal {
                         Label("You met your \(goalText(goal)) goal for the day!", systemImage: "checkmark.circle.fill")
@@ -154,6 +164,7 @@ struct Reward: View {
                     }
                     if run.protected { Label("App block bonus included", systemImage: "shield.fill").foregroundStyle(Color.sea) }
                 }.padding(.vertical, 12).frame(maxWidth: .infinity)
+                if receipt.studied > 0 { NextStep(subject: run.subject) }
                 Action(title: focus ? "Set up a break" : "Set up focus", symbol: focus ? "cup.and.saucer.fill" : "book.fill", mint: focus) {
                     studio.data.mode = focus ? .rest : .focus
                     dismiss()
@@ -161,6 +172,23 @@ struct Reward: View {
                 Button("Done") { dismiss() }.frame(maxWidth: .infinity).frame(height: 42)
             }
         }
+    }
+}
+
+/// A line to come back to. Your buddy says it when the next session on this task starts.
+private struct NextStep: View {
+    @EnvironmentObject var studio: Studio
+    let subject: UUID
+    @State private var note = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Where will you start next time?").font(.round(15)).foregroundStyle(Color.malt)
+            TextField("e.g. Chapter 4, question 7", text: $note).submitLabel(.done).padding(.horizontal, 16).frame(height: 48).tile()
+                .onChange(of: note) { _, text in note = String(text.prefix(120)) }.accessibilityIdentifier("nextStep")
+        }
+        .onAppear { note = studio.data.subjects.first { $0.id == subject }?.note ?? "" }
+        // Saving writes the whole journal, so it waits until the page closes.
+        .onDisappear { studio.data.setNote(note, for: subject) }
     }
 }
 
@@ -210,6 +238,8 @@ struct Preferences: View {
     @EnvironmentObject var studio: Studio
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     @AppStorage(LockTimer.setting) private var lockTimer = true
+    @AppStorage(Studio.awakeSetting) private var awake = false
+    @State private var quiet = false
     @State private var error = false
     @State private var exporting = false
     @State private var importing = false
@@ -262,7 +292,21 @@ struct Preferences: View {
                 } else {
                     Hint("The Lock Screen timer needs Benkyo Buddy to be installed directly with its extension. It can’t show from inside LiveContainer.")
                 }
+                Divider()
+                Toggle("Keep the screen on", isOn: $awake).onChange(of: awake) { studio.showTimer() }
+                if awake { Hint("The screen stays on while a timer runs and the app is open. It uses more battery.") }
             }.padding().tile().tint(.seaFill)
+            Button { quiet = true } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "moon.fill").foregroundStyle(Color.rose)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("A quiet phone")
+                        Text("Silence other apps while you study").font(.round(14)).foregroundStyle(Color.malt)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.round(14, .heavy)).foregroundStyle(Color.malt)
+                }.padding().tile()
+            }.accessibilityIdentifier("quiet").sheet(isPresented: $quiet) { QuietPage().presentationBackground(Color.paper) }
             Group {
                 Text("Appearance").font(.round(20, .heavy))
                 PickerBar(labels: Appearance.allCases.map(\.rawValue), index: appearanceIndex)
@@ -280,7 +324,7 @@ struct Preferences: View {
             }
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))
-            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal.")
+            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal. Rounds earn the same as single sessions.")
             if !Tune.all.isEmpty {
                 Text("Music credits").font(.round(20, .heavy))
                 Hint(Tune.all.map { "\($0.title), from \($0.ballet) by \($0.composer). \($0.credit)" }.joined(separator: "\n\n"))

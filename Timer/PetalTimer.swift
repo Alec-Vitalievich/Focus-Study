@@ -9,10 +9,11 @@ import WidgetKit
 struct PetalTimer: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivity.self) { context in
-            LockScreen(state: context.state, done: context.isStale)
-                .activityBackgroundTint(color(context.state.tint)).activitySystemActionForegroundColor(.white)
+            let (state, done) = context.state.showing(context.isStale)
+            LockScreen(state: state, done: done)
+                .activityBackgroundTint(color(state.tint)).activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let state = context.state, done = context.isStale
+            let (state, done) = context.state.showing(context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Badge(state: state, size: 40).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.center) {

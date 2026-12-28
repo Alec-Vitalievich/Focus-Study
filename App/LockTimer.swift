@@ -46,9 +46,12 @@ import Foundation
         let now = Date.now, left = run.remaining(now)
         let end = run.deadline ?? now.addingTimeInterval(left)
         let focus = run.mode == .focus
+        // iOS lets the Lock Screen change by itself once, so it gets the next part of the rounds in advance.
+        let next = run.phases.dropFirst().first
+        func tint(_ focus: Bool) -> Int { Int(LookStore.shared.look.tint(focus ? 0xCF5569 : 0x418573)) }
         return State(focus: focus, subject: String(subject.prefix(42)), start: end.addingTimeInterval(-run.duration), end: end,
                      paused: run.started == nil ? Int(left.rounded(.up)) : nil,
-                     tint: LookStore.shared.look.tint(focus ? 0xCF5569 : 0x418573))
+                     tint: tint(focus), nextEnd: next?.end, nextTint: next.map { tint($0.mode == .focus) })
     }
     private func apply(_ wanted: Wanted?) async {
         var current: Activity<StudyActivity>?

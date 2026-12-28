@@ -37,8 +37,14 @@ func checkSaves() throws {
     precondition(town.name == "Hazel" && town.balance == 610 && town.wall == 3 && town.paint == ["tatamiBed": 2] && town.roomSeat == .tatamiBed && town.treat == .matcha)
     precondition(town.decor.count == 6 && town.placed(.lamp)?.on == .lowTable && town.placed(.tatamiBed)?.spot == Spot(x: 0.2, y: 0.85) && town.seats == ["Tea": 5])
     precondition(town.look.hair == .long && town.look.fringe == .swept && town.floor == .boards && town.floorColour == 0 && town.usable)
+    let quiet = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent("2.1.0.json")))
+    precondition(quiet.name == "Juniper" && quiet.balance == 740 && quiet.floor == .herringbone && quiet.floorColour == 2 && quiet.placed(.teaSet)?.on == .desk && quiet.usable)
+    precondition(quiet.rounds == 1 && quiet.exams.isEmpty && quiet.subject.name == "Math" && quiet.subject.note == nil && quiet.focusMinutes == 40)
+    // A timer that was running during the update still ends once, with nothing after it.
+    var updated = quiet
+    precondition(updated.current?.rounds == nil && updated.advance(to: Date(timeIntervalSinceReferenceDate: 820_020_000))?.coins == 80 && updated.current == nil && updated.history.count == 2)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 32)
+    precondition(Mirror(reflecting: p).children.count == 34)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -172,6 +178,97 @@ func checkShop() throws {
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
     precondition(back.gifts == [3, 7] && back.drift == .fireflies && back.look == p.look && back.owned == p.owned && back.decor == p.decor && back.treat == p.treat)
     precondition(back.waitingGifts(week).isEmpty)
+}
+
+func checkRounds() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Australia/Adelaide")!
+    let start = cal.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 9))!
+    func fresh(_ rounds: Int = 3) -> Profile {
+        var p = Profile()
+        (p.focusMinutes, p.breakMinutes, p.rounds) = (25, 5, rounds)
+        p.begin(at: start)
+        return p
+    }
+    // One at a time, as the app sees them while it’s open.
+    var p = fresh()
+    precondition(p.current?.rounds == Rounds(count: 3, focus: 1500, rest: 300))
+    precondition(p.current!.phases.map(\.mode) == [.focus, .rest, .focus, .rest, .focus])
+    precondition(p.current!.phases.map { $0.end.timeIntervalSince(start) / 60 } == [25, 30, 55, 60, 85])
+    precondition(p.advance(to: start + 1499) == nil && p.mode == .focus)
+    precondition(p.advance(to: start + 1500.4) == nil && p.mode == .rest && p.balance == 170 && p.history.count == 1)
+    precondition(p.current?.started == start + 1500 && p.current?.rounds?.number == 1 && p.current?.rounds?.coins == 50)
+    // Changing the timer’s times doesn’t touch rounds that have begun.
+    (p.focusMinutes, p.breakMinutes, p.rounds) = (60, 20, 1)
+    p = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
+    precondition(p.advance(to: start + 1801) == nil && p.mode == .focus && p.current?.rounds?.number == 2 && p.current?.duration == 1500)
+    precondition(p.advance(to: start + 3600) == nil && p.current?.rounds?.number == 3 && p.mode == .focus)
+    let end = p.advance(to: start + 5100)!
+    precondition(end.coins == 150 && end.studied == 4500 && p.current == nil && p.mode == .focus && p.balance == 270 && p.history.count == 3)
+    // All at once, after the app was closed.
+    var q = fresh()
+    q.setGoal(30, at: start, calendar: cal)
+    let late = q.advance(to: start + 90000, calendar: cal)!
+    precondition(late.coins == 150 && late.studied == 4500 && late.goal == 30 && q.history.map(\.spans) == p.history.map(\.spans) && q.balance == 270)
+    precondition(q.goalDay(at: start, calendar: cal)?.seconds == 4500)
+    // A pause moves everything after it, and nothing runs out meanwhile.
+    p = fresh(2)
+    p.current!.pause(start + 600)
+    precondition(p.current!.phases.isEmpty && p.advance(to: start + 90000) == nil && p.current?.earnedTime == 600)
+    p.current!.started = start + 1000
+    precondition(p.current!.phases.map { $0.end.timeIntervalSince(start) } == [1900, 2200, 3700])
+    // Skipping a break.
+    p.skipBreak(at: start + 1200)
+    precondition(p.mode == .focus && p.current?.rounds?.number == 1)
+    _ = p.advance(to: start + 1900)
+    p.skipBreak(at: start + 1960)
+    precondition(p.mode == .focus && p.current?.rounds?.number == 2 && p.current?.started == start + 1960)
+    // Stopping early keeps what was earned, in a session or in a break.
+    precondition(p.finish(at: start + 2560)!.coins == 70 && p.history.count == 2)
+    p = fresh()
+    _ = p.advance(to: start + 1500)
+    let stopped = p.finish(at: start + 1600)!
+    precondition(stopped.coins == 50 && stopped.studied == 1500 && p.current == nil && p.mode == .focus && p.balance == 170)
+    // A single session, a break and a session with its own length have no rounds.
+    precondition(fresh(1).current?.rounds == nil && fresh(1).current?.phases.count == 1)
+    p = Profile()
+    p.rounds = 4
+    p.mode = .rest
+    p.begin(at: start)
+    precondition(p.current?.rounds == nil && p.advance(to: start + 300)?.run.mode == .rest && p.mode == .rest)
+    p.mode = .focus
+    p.begin(at: start, seconds: 600)
+    precondition(p.current?.rounds == nil)
+    for wrong in [0, 7] {
+        p.rounds = wrong
+        precondition(!p.usable)
+    }
+}
+
+func checkExams() throws {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Australia/Adelaide")!
+    func day(_ d: Int, _ hour: Int = 9, month: Int = 10) -> Date { cal.date(from: DateComponents(year: 2026, month: month, day: d, hour: hour))! }
+    var p = Profile()
+    precondition(p.nextExam(at: day(1), calendar: cal) == nil)
+    // The clocks change on 4 October there.
+    let biology = Exam(name: "Biology", day: Exam.midday(day(5, 23), calendar: cal), subject: p.selected)
+    precondition([1, 3, 4, 5, 6].map { biology.daysLeft(at: day($0, 23), calendar: cal) } == [4, 2, 1, 0, -1])
+    precondition([1, 3, 4, 5, 6].map { biology.daysLeft(at: day($0, 0), calendar: cal) } == [4, 2, 1, 0, -1])
+    p.exams = [Exam(name: "Essay", day: Exam.midday(day(9), calendar: cal)), biology]
+    precondition(p.nextExam(at: day(5, 22), calendar: cal)?.name == "Biology" && p.nextExam(at: day(6), calendar: cal)?.name == "Essay" && p.nextExam(at: day(10), calendar: cal) == nil)
+    for d in [1, 3, 5] { p.history.append(Entry(id: UUID(), subject: p.selected, spans: [WorkSpan(start: day(d), duration: 600)], coins: 0)) }
+    p.history.append(Entry(id: UUID(), subject: p.subjects[1].id, spans: [WorkSpan(start: day(5), duration: 600)], coins: 0))
+    precondition(p.recentStudy(for: biology, at: day(7), calendar: cal) == 1800 && p.recentStudy(for: biology, at: day(8), calendar: cal) == 1200 && p.recentStudy(for: p.exams[0], at: day(8), calendar: cal) == 0)
+    p.setNote("  Chapter 4, question 7 \n", for: p.selected)
+    precondition(p.subject.note == "Chapter 4, question 7")
+    let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
+    precondition(back.exams == p.exams && back.subject.note == p.subject.note)
+    p.setNote("   ", for: p.selected)
+    precondition(p.subject.note == nil)
+    p.exams.append(biology)
+    precondition(!p.usable)
+    precondition([-3, -1, 0, 1, 12].map(countdownText) == ["3 days ago", "yesterday", "today", "tomorrow", "in 12 days"])
 }
 
 func checkText() {
@@ -376,9 +473,11 @@ func checkGoals() {
         try checkLook()
         try checkBackup()
         checkGoals()
+        try checkRounds()
+        try checkExams()
         try checkShop()
         checkText()
         try checkWorld()
-        print("Passed study, break, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
+        print("Passed study, break, rounds, exam countdown, next step note, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
     }
 }

@@ -234,6 +234,8 @@ struct Subject: Identifiable, Codable, Equatable {
     var name: String
     var color: UInt32
     var archived = false
+    /// Where to start next time.
+    var note: String?
     static let palette: [UInt32] = [0xA28CE2, 0xEF8394, 0x72B89E, 0x77ADEC, 0xF2AC5D, 0xD389C9, 0x96B75C, 0x43A9BC]
 }
 
@@ -256,6 +258,8 @@ struct Run: Codable, Identifiable {
     let duration: TimeInterval
     var protected: Bool
     var companion: String?
+    /// Set when sessions follow each other.
+    var rounds: Rounds?
     var spans: [WorkSpan] = []
     var started: Date?
     var earnedTime: TimeInterval { spans.reduce(0) { $0 + $1.duration } }
@@ -273,6 +277,38 @@ struct Run: Codable, Identifiable {
     }
 }
 
+/// Focus sessions that follow each other, with a break after each one but the last.
+struct Rounds: Codable, Equatable {
+    static let most = 6
+    /// The focus session that is running, or that the running break comes after. The first is 1.
+    var number = 1
+    let count: Int
+    let focus: TimeInterval
+    let rest: TimeInterval
+    // What the earlier rounds brought in, for the page at the end.
+    var coins = 0
+    var studied: TimeInterval = 0
+    var goal: Int?
+}
+
+/// An exam or something to hand in.
+struct Exam: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    /// Midday, which keeps it on the same date after most time zone changes.
+    var day: Date
+    /// The task that counts as studying for it.
+    var subject: UUID?
+    /// Zero is today. Days aren’t all 24 hours long, so this rounds.
+    func daysLeft(at now: Date, calendar: Calendar = .current) -> Int {
+        Int((calendar.startOfDay(for: day).timeIntervalSince(calendar.startOfDay(for: now)) / 86400).rounded())
+    }
+    static func midday(_ date: Date, calendar: Calendar = .current) -> Date {
+        let day = calendar.wholeDay(date)
+        return day.start.addingTimeInterval(day.duration / 2)
+    }
+}
+
 struct Entry: Identifiable, Codable {
     var id: UUID
     var subject: UUID
@@ -287,6 +323,8 @@ struct Receipt: Identifiable {
     let coins: Int
     /// The daily goal in minutes, when this session is the one that met it.
     let goal: Int?
+    /// Focus time, with the earlier rounds.
+    let studied: TimeInterval
 }
 
 /// A daily goal and when it began. It counts for the whole of that day, and until the next change. Zero minutes is no goal.
@@ -334,13 +372,16 @@ struct Profile: Codable {
     var treat: Item?
     /// Focus sessions finished beside each person in town.
     var met: [String: Int] = [:]
-    var subjects = [Subject(name: "Math", color: Subject.palette[0]),
+    var subjects = [Subject(name: "Maths", color: Subject.palette[0]),
                     Subject(name: "Reading", color: Subject.palette[2]),
                     Subject(name: "Writing", color: Subject.palette[1])]
     var selected: UUID
     var mode = Mode.focus
     var focusMinutes = 25
     var breakMinutes = 5
+    /// How many focus sessions follow each other.
+    var rounds = 1
+    var exams: [Exam] = []
     var blocking = false
     var alerts = false
     var alertsOffered = false
@@ -374,12 +415,16 @@ struct Profile: Codable {
         owned.insert(item)
         return true
     }
+    /// Rounds use the timer’s own times, so a session with its own length is always a single one.
     mutating func begin(at now: Date, seconds: Double? = nil, companion: String? = nil) {
         guard current == nil else { return }
         let duration = seconds ?? Double(minutes * 60)
         guard duration > 0, duration <= 14400 else { return }
         current = Run(mode: mode, subject: selected, duration: duration, protected: mode == .focus && blocking,
                       companion: companion, started: now)
+        if mode == .focus && rounds > 1 && seconds == nil {
+            current?.rounds = Rounds(count: rounds, focus: duration, rest: Double(breakMinutes * 60))
+        }
     }
     private func credit(for run: Run, elapsed: Double) -> Double {
         savedSeconds + elapsed * (run.protected ? 1.5 : 1)
@@ -389,6 +434,8 @@ struct Profile: Codable {
         let value = credit(for: run, elapsed: run.duration - run.remaining(date))
         return Int((value + 0.000001) / 30)
     }
+    /// What the page at the end will show, with the earlier rounds.
+    func coinsWithRounds(_ run: Run, at date: Date) -> Int { (run.rounds?.coins ?? 0) + coinsSoFar(run, at: date) }
     mutating func finish(at now: Date, calendar: Calendar = .current) -> Receipt? {
         guard var run = current else { return nil }
         current = nil
@@ -405,11 +452,75 @@ struct Profile: Codable {
             history.append(entry)
             if run.earnedTime + 0.01 >= run.duration { for person in neighbours(at: now) { met[person.id, default: 0] += 1 } }
         }
-        return Receipt(run: run, coins: reward, goal: goal)
+        // Stopping the rounds during a break leaves the timer ready to focus.
+        if run.rounds != nil { mode = .focus }
+        return Receipt(run: run, coins: (run.rounds?.coins ?? 0) + reward, goal: goal ?? run.rounds?.goal,
+                       studied: (run.rounds?.studied ?? 0) + (run.mode == .focus ? run.earnedTime : 0))
+    }
+    /// Ends whatever has run out by now and starts what follows it, each at the moment the last one ended.
+    /// That way rounds carry on while the app is closed. Returns the receipt once nothing follows.
+    mutating func advance(to now: Date, calendar: Calendar = .current) -> Receipt? {
+        while let run = current, run.remaining(now) <= 0 {
+            let receipt = turn(at: run.deadline ?? now, calendar: calendar)
+            if current == nil { return receipt }
+        }
+        return nil
+    }
+    /// Cuts a break between two rounds short.
+    mutating func skipBreak(at now: Date, calendar: Calendar = .current) {
+        guard let run = current, run.mode == .rest, run.rounds != nil else { return }
+        _ = turn(at: now, calendar: calendar)
+    }
+    private mutating func turn(at end: Date, calendar: Calendar) -> Receipt? {
+        guard let receipt = finish(at: end, calendar: calendar) else { return nil }
+        let run = receipt.run
+        guard var next = run.rounds else { return receipt }
+        (next.coins, next.studied, next.goal) = (receipt.coins, receipt.studied, receipt.goal)
+        if run.mode == .focus {
+            guard next.number < next.count else { return receipt }
+            current = Run(mode: .rest, subject: run.subject, duration: next.rest, protected: false, rounds: next, started: end)
+        } else {
+            next.number += 1
+            current = Run(mode: .focus, subject: run.subject, duration: next.focus, protected: blocking, rounds: next, started: end)
+        }
+        mode = current?.mode ?? .focus
+        return receipt
+    }
+}
+
+extension Run {
+    /// What runs now and everything that follows it by itself. Empty while paused.
+    var phases: [(mode: Mode, end: Date)] {
+        guard var end = deadline else { return [] }
+        var list = [(mode, end)]
+        guard let rounds else { return list }
+        var mode = mode, number = rounds.number
+        while mode == .rest || number < rounds.count {
+            if mode == .focus { (mode, end) = (.rest, end + rounds.rest) }
+            else { (mode, end, number) = (.focus, end + rounds.focus, number + 1) }
+            list.append((mode, end))
+        }
+        return list
     }
 }
 
 extension Profile {
+    /// The first exam from today on.
+    func nextExam(at now: Date, calendar: Calendar = .current) -> Exam? {
+        exams.filter { $0.daysLeft(at: now, calendar: calendar) >= 0 }.min { $0.day < $1.day }
+    }
+    /// Focus time on an exam’s task in the last seven days, today included.
+    func recentStudy(for exam: Exam, at now: Date, calendar: Calendar = .current) -> Double {
+        guard let subject = exam.subject, let first = calendar.date(byAdding: .day, value: -6, to: now) else { return 0 }
+        let week = DateInterval(start: calendar.startOfDay(for: first), end: calendar.dayAfter(now))
+        return history.filter { $0.subject == subject }.time(in: week)
+    }
+    mutating func setNote(_ text: String, for subject: UUID) {
+        guard let index = subjects.firstIndex(where: { $0.id == subject }) else { return }
+        let note = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        subjects[index].note = note.isEmpty ? nil : note
+    }
+
     /// The goal chosen most recently, even if it starts tomorrow. Zero is off.
     var dailyGoal: Int { goals.last?.minutes ?? 0 }
 
@@ -544,6 +655,8 @@ extension Profile {
         try c.read(.mode, into: &mode)
         try c.read(.focusMinutes, into: &focusMinutes)
         try c.read(.breakMinutes, into: &breakMinutes)
+        try c.read(.rounds, into: &rounds)
+        try c.read(.exams, into: &exams)
         try c.read(.blocking, into: &blocking)
         try c.read(.alerts, into: &alerts)
         try c.read(.alertsOffered, into: &alertsOffered)
@@ -603,6 +716,7 @@ extension Profile {
         subjects.contains { $0.id == selected } && Set(subjects.map(\.id)).count == subjects.count &&
         Set(history.map(\.id)).count == history.count && history.allSatisfy { $0.coins >= 0 && $0.spans.allSatisfy { $0.duration >= 0 } } &&
         balance >= 0 && savedSeconds >= 0 && (1...240).contains(focusMinutes) && (1...240).contains(breakMinutes) &&
+        (1...Rounds.most).contains(rounds) && Set(exams.map(\.id)).count == exams.count &&
         decor.allSatisfy { owned.contains($0.item) && [.desktop, .furniture].contains($0.item.kind) && $0.spot.x.isFinite && $0.spot.y.isFinite } &&
         Set(decor.map(\.item)).count == decor.count && decor.allSatisfy { thing in
             thing.on == nil || decor.contains { $0.item == thing.on && $0.on == nil && $0.item.top != nil }
@@ -646,6 +760,15 @@ func timeText(_ seconds: Double) -> String {
 
 func goalText(_ minutes: Int) -> String {
     minutes >= 60 && minutes % 60 == 0 ? "\(minutes / 60)h" : timeText(Double(minutes * 60))
+}
+
+func countdownText(_ days: Int) -> String {
+    switch days {
+    case ..<0: return days == -1 ? "yesterday" : "\(-days) days ago"
+    case 0: return "today"
+    case 1: return "tomorrow"
+    default: return "in \(days) days"
+    }
 }
 
 func coinText(_ count: Int) -> String { count == 1 ? "1 coin" : "\(count) coins" }
