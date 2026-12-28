@@ -21,14 +21,8 @@ concurrency:
 jobs:
   iphone:
     runs-on: macos-26
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        phone: ${{ fromJSON(inputs.small != '' && '["iPhone 17","iPhone SE (3rd generation)"]' || '["iPhone 17"]') }}
-    env:
-      PHONE: ${{ matrix.phone }}
-      TESTS: ${{ matrix.phone == 'iPhone 17' && inputs.tests || inputs.small }}
+    timeout-minutes: 120
+    # One computer for everything: a second one can take a long time to come free.
     steps:
       - uses: actions/checkout@v6
         with:
@@ -38,18 +32,29 @@ jobs:
           swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
       - name: Build for the simulator
+        id: build
         run: bash Tests/CI/build.sh
-      - name: Use the app
-        run: bash Tests/CI/screens.sh
       - name: Update over the last release
-        if: ${{ !cancelled() && inputs.update && matrix.phone == 'iPhone 17' }}
+        if: ${{ inputs.update }}
         run: bash Tests/CI/update.sh
+      - name: iPhone 17
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: bash Tests/CI/screens.sh iphone "$DEVICE"
+      - name: iPhone SE
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.small != '' }}
+        env:
+          TESTS: ${{ inputs.small }}
+        run: |
+          xcrun simctl shutdown "$DEVICE"
+          bash Tests/CI/screens.sh small "$(xcrun simctl create Small 'iPhone SE (3rd generation)' "$RUNTIME")"
       - name: Pictures
         if: ${{ !cancelled() }}
         run: bash Tests/CI/pictures.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screens ${{ strategy.job-index }}
-          path: ${{ runner.temp }}/screens.xcresult
+          name: screens
+          path: ${{ runner.temp }}/*.xcresult
           retention-days: 3
