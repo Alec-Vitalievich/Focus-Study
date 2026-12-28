@@ -106,6 +106,16 @@ enum Panel: String, Identifiable {
                 // The first focus session is about to end, or has just ended.
                 if value == "roundBreak" { data.begin(at: Date() - 1490) }
             }
+            if value == "quickRounds" {
+                data.current = Run(mode: .focus, subject: data.selected, duration: 60, protected: false, rounds: Rounds(count: 2, focus: 60, rest: 40), started: Date())
+            }
+            if value == "shortcut" {
+                Task { @MainActor in
+                    let intent = StartStudying()
+                    intent.minutes = 40
+                    _ = try? await intent.perform()
+                }
+            }
             if value == "rich" {
                 data.balance = 5000
                 data.treat = nil

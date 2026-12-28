@@ -2,34 +2,54 @@ name: Check changes
 # Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: UI tests to run, with spaces between them. Empty runs them all.
+        default: ''
+      small:
+        description: UI tests to run on the small iPhone. Empty skips it.
+        default: testRounds testRoundsMenuAndNote testExams testQuietPhone testSmallTimerAndHello
+      update:
+        description: Also install over the last release and open a save from it
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  iphone:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: ${{ fromJSON(inputs.small != '' && '["iPhone 17","iPhone SE (3rd generation)"]' || '["iPhone 17"]') }}
+    env:
+      PHONE: ${{ matrix.phone }}
+      TESTS: ${{ matrix.phone == 'iPhone 17' && inputs.tests || inputs.small }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test and build unsigned IPA
+      - name: Logic checks
         run: |
-          set -eo pipefail
-          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
           swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
-          python3 release.py build
-      - name: Use the app in an iPhone simulator
-        run: |
-          set -eo pipefail
-          device="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-          xcodebuild test -project PetalStudy.xcodeproj -scheme PetalStudy -destination "id=$device" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | grep -E 'error:|Test Case|Executed|\*\*'
+      - name: Build for the simulator
+        run: bash Tests/CI/build.sh
+      - name: Use the app
+        run: bash Tests/CI/screens.sh
+      - name: Update over the last release
+        if: ${{ !cancelled() && inputs.update && matrix.phone == 'iPhone 17' }}
+        run: bash Tests/CI/update.sh
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: bash Tests/CI/pictures.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screens
+          name: screens ${{ strategy.job-index }}
           path: ${{ runner.temp }}/screens.xcresult
+          retention-days: 3

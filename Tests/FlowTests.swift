@@ -492,6 +492,41 @@ import XCTest
                       app.buttons.matching(NSPredicate(format: "label CONTAINS 'question 7 and 8'")).firstMatch.exists)
         shot("Tasks with a next step")
     }
+    /// The rounds go on, and say so, while the app is in the background.
+    func testRoundsWhileAway() {
+        open("quickRounds")
+        tap("Settings")
+        let toggle = app.switches["Timer notifications"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCUIDevice.shared.press(.home)
+        func arrives(_ title: String) {
+            let words = NSPredicate(format: "label CONTAINS %@", title)
+            XCTAssertTrue(springboard.descendants(matching: .any).matching(words).firstMatch.waitForExistence(timeout: 90), "No notification: " + title)
+            shot("Notification " + title)
+        }
+        arrives("Break time!")
+        // The Lock Screen timer turns into the break by itself.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+        sleep(12)
+        shot("Lock Screen in the break")
+        arrives("Back to it, study buddy")
+        arrives("Focus session complete")
+        app.activate()
+        XCTAssertTrue(app.staticTexts["+4 coins"].waitForExistence(timeout: 10))
+        shot("Rounds finished while away")
+    }
+    /// What Apple’s Shortcuts app runs.
+    func testStartStudyingAction() {
+        open("shortcut")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 8))
+        let time = app.descendants(matching: .any)["time"].firstMatch.label
+        XCTAssertTrue(time.contains("39:") || time.contains("40:00"), time)
+    }
     func testRoundsMenuAndNote() {
         open("rounds")
         XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))

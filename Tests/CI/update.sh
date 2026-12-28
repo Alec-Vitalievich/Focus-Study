@@ -1,0 +1,29 @@
+# Installs this version over the last release, with a save that release wrote. Its timer ran out while the app was closed.
+set -eo pipefail
+id=studio.petalstudy.PetalStudy
+git fetch -q --depth 1 origin tag v2.1.0
+git worktree add -q "$RUNNER_TEMP/last" v2.1.0
+(cd "$RUNNER_TEMP/last" && xcodebuild build -project PetalStudy.xcodeproj -scheme PetalStudy -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build-last" CODE_SIGNING_ALLOWED=NO | grep -E 'error:|\*\*')
+products=Build/Products/Debug-iphonesimulator/PetalStudy.app
+xcrun simctl uninstall "$DEVICE" $id
+xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build-last/$products"
+xcrun simctl launch "$DEVICE" $id; sleep 6
+xcrun simctl terminate "$DEVICE" $id
+folder="$(xcrun simctl get_app_container "$DEVICE" $id data)/Library/Application Support"
+mkdir -p "$folder"
+cp Tests/Saves/2.1.0.json "$folder/Study.json"
+xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/$products"
+xcrun simctl launch "$DEVICE" $id; sleep 8
+mkdir -p "$RUNNER_TEMP/shots"
+xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/Updated.png"
+xcrun simctl terminate "$DEVICE" $id
+python3 - "$(xcrun simctl get_app_container "$DEVICE" $id data)/Library/Application Support/Study.json" Tests/Saves/2.1.0.json <<'P'
+import json, sys
+new, old = (json.load(open(f)) for f in sys.argv[1:])
+assert new["balance"] == 820 and len(new["history"]) == 2 and "current" not in new, (new["balance"], len(new["history"]))
+assert new["rounds"] == 1 and new["exams"] == []
+for key in old:
+    if key not in ("balance", "history", "current", "owned"): assert new[key] == old[key], key
+assert set(new["owned"]) >= set(old["owned"])
+print("The save from 2.1.0 came through, with the coins from its timer.")
+P
