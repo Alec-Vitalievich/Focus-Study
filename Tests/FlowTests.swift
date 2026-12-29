@@ -459,6 +459,130 @@ import XCTest
         app.buttons["Break"].firstMatch.tap()
         shot("Lavender break")
     }
+    /// Rounds turn into breaks and back by themselves.
+    func testRounds() {
+        open("roundBreak")
+        XCTAssertTrue(app.buttons["Skip break"].waitForExistence(timeout: 25), "The break didn’t start by itself")
+        sleep(1)
+        shot("Break between rounds")
+        XCTAssertFalse(app.buttons["Start focus"].exists)
+        tap("Skip break")
+        XCTAssertTrue(app.buttons["Skip break"].waitForNonExistence(timeout: 4))
+        sleep(1)
+        shot("Second round")
+        XCTAssertEqual(app.descendants(matching: .any)["rounds"].firstMatch.label, "Round 2 of 4")
+        tap("End session")
+        app.alerts.buttons["End session"].tap()
+        XCTAssertTrue(app.staticTexts["+50 coins"].waitForExistence(timeout: 5))
+        shot("Rounds stopped")
+        let next = app.textFields["nextStep"].firstMatch
+        XCTAssertEqual(next.value as? String, "Chapter 4, question 7")
+        // At the end of the field: a touch in the middle would put the cursor between the words.
+        next.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        next.typeText(" and 8")
+        XCTAssertEqual(next.value as? String, "Chapter 4, question 7 and 8")
+        shot("Next step, typing")
+        for _ in 0..<3 where !app.buttons["Done"].firstMatch.isHittable { app.swipeUp() }
+        app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] 'done'")).firstMatch.tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        tap("subject")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'question 7 and 8'")).firstMatch.waitForExistence(timeout: 4) ||
+                      app.buttons.matching(NSPredicate(format: "label CONTAINS 'question 7 and 8'")).firstMatch.exists)
+        shot("Tasks with a next step")
+    }
+    /// The rounds go on, and say so, while the app is in the background.
+    func testRoundsWhileAway() {
+        open("quickRounds")
+        tap("Settings")
+        let toggle = app.switches["Timer notifications"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        XCTAssertEqual(toggle.value as? String, "1")
+        // A reward waits for open settings, so close them.
+        tap("Close")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        func arrives(_ title: String) {
+            let words = NSPredicate(format: "label CONTAINS %@", title)
+            XCTAssertTrue(springboard.descendants(matching: .any).matching(words).firstMatch.waitForExistence(timeout: 90), "No notification: " + title)
+            shot("Notification " + title)
+        }
+        arrives("Break time!")
+        // The Lock Screen timer turns into the break by itself.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+        sleep(12)
+        shot("Lock Screen in the break")
+        arrives("Back to it, study buddy")
+        arrives("Focus session complete")
+        app.activate()
+        XCTAssertTrue(app.staticTexts["+4 coins"].waitForExistence(timeout: 10))
+        shot("Rounds finished while away")
+    }
+    /// What Apple’s Shortcuts app runs.
+    func testStartStudyingAction() {
+        open("shortcut")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 8))
+        let time = app.descendants(matching: .any)["time"].firstMatch.label
+        XCTAssertTrue(time.contains("39:") || time.contains("40:00"), time)
+    }
+    func testRoundsMenuAndNote() {
+        open("rounds")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
+        sleep(1)
+        shot("Home with rounds, goal and exam")
+        tap("roundsMenu")
+        sleep(1)
+        shot("Rounds menu")
+        tap("2 rounds")
+        XCTAssertTrue(app.buttons["roundsMenu"].label.contains("2"))
+        tap("Start focus")
+        XCTAssertTrue(app.staticTexts["Start here: Chapter 4, question 7"].waitForExistence(timeout: 4))
+        shot("Your buddy says where to start")
+    }
+    func testExams() {
+        open()
+        tap("Journal")
+        tap("Add a date")
+        let add = app.buttons.matching(NSPredicate(format: "label == 'Add a date'")).allElementsBoundByIndex.last { $0.isHittable }
+        add?.tap()
+        let name = app.textFields["examName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Biology exam\n")
+        shot("New date")
+        tap("Save date")
+        XCTAssertTrue(app.buttons["exam-Biology exam"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["exam-Biology exam"].label.contains("in 14 days"))
+        shot("Dates")
+        app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        sleep(1)
+        tap("Close")
+        let pill = app.buttons["exam"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertTrue(pill.label.contains("in 14 days"))
+        shot("Home with an exam")
+        pill.tap()
+        tap("exam-Biology exam")
+        tap("Delete date")
+        tap("Close")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(pill.exists)
+    }
+    func testQuietPhone() {
+        open()
+        tap("Settings")
+        tap("quiet")
+        XCTAssertTrue(app.buttons["Open Shortcuts"].waitForExistence(timeout: 5))
+        shot("A quiet phone")
+        app.swipeUp()
+        sleep(1)
+        shot("A quiet phone, lower")
+    }
     /// A timer that ends while the character is being edited must not throw the changes away.
     func testFinishWhileEditing() {
         open("finishLater")

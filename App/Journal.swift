@@ -63,6 +63,7 @@ struct Journal: View {
                 }
             }.padding(19).tile()
             GoalCard()
+            ExamCard()
             GiftCard()
             Text("By subject").font(.round(21,.heavy))
             if summary.total == 0 {
@@ -170,6 +171,27 @@ private struct GiftCard: View {
         var look = studio.data.look
         if item.kind == .extra { look.extra = item } else { (look.outfit, look.dye) = (item, nil) }
         return look
+    }
+}
+
+private struct ExamCard: View {
+    @EnvironmentObject var studio: Studio
+    @State private var open = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Exams and due dates").font(.round(21, .heavy))
+            if let exam = studio.data.nextExam(at: .now) {
+                HStack {
+                    Text(exam.name).lineLimit(2)
+                    Spacer()
+                    Text(countdownText(exam.daysLeft(at: .now))).font(.round(16, .heavy)).foregroundStyle(Color.rose).fixedSize()
+                }
+            } else {
+                Hint("Count down to an exam or something you have to hand in.")
+            }
+            Button(studio.data.exams.isEmpty ? "Add a date" : "See all dates") { open = true }.foregroundStyle(Color.rose).frame(minHeight: 44)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
+            .sheet(isPresented: $open) { ExamsPage().presentationBackground(Color.paper) }
     }
 }
 

@@ -3,7 +3,7 @@ import Combine
 
 @main struct PetalStudyApp: App {
     @UIApplicationDelegateAdaptor(PetalDelegate.self) private var delegate
-    @StateObject private var studio = Studio()
+    @StateObject private var studio = Studio.shared
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     #if DEBUG
     init() {
@@ -94,7 +94,7 @@ struct Home: View {
             if metadata != nil { studio.panel = .friends }
         }
         .sheet(item: $studio.panel, onDismiss: { studio.sheetClosed() }) { page in
-            destination(page).presentationDetents([page == .reward && studio.receipt?.goal != nil ? .height(525) : page.height, .large])
+            destination(page).presentationDetents([page == .reward ? .height(rewardHeight) : page.height, .large])
                 .presentationBackground(Color.paper)
         }
         .alert("Benkyo Buddy", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
@@ -112,6 +112,10 @@ struct Home: View {
         } message: { Text("Your timer has started. Benkyo Buddy can let you know when it ends, even if your phone is locked.") }
     }
 
+    private var rewardHeight: CGFloat {
+        guard let receipt = studio.receipt else { return 450 }
+        return 450 + (receipt.studied > 0 ? 98 : 0) + (receipt.goal != nil ? 75 : 0)
+    }
     @ViewBuilder func destination(_ page: Panel) -> some View {
         switch page {
         case .avatar: Wardrobe()
@@ -126,6 +130,8 @@ struct Home: View {
         case .friends: FriendsPage()
         case .blocking: BlockingPage()
         case .reward: Reward()
+        case .exams: ExamsPage()
+        case .quiet: QuietPage()
         }
     }
 
@@ -162,10 +168,12 @@ struct Home: View {
                     }
                     RoundButton(label: "Settings", symbol: "gearshape.fill") { studio.panel = .settings }
                 }
-                if let today = studio.goalDay {
-                    HStack {
-                        GoalPill(today: today) { studio.panel = .journal }
-                        Spacer()
+                let exam = studio.data.nextExam(at: .now)
+                if studio.goalDay != nil || exam != nil {
+                    HStack(spacing: 8) {
+                        if let today = studio.goalDay { GoalPill(today: today) { studio.panel = .journal }.fixedSize() }
+                        if let exam { ExamPill(exam: exam) { studio.panel = .exams } }
+                        Spacer(minLength: 0)
                     }
                 }
                 Spacer()
@@ -245,6 +253,7 @@ private struct SessionStrip: View {
                     }.fixedSize()
                     Spacer(minLength: 4)
                     details(run, tick.date)
+                    if !focus && run.rounds != nil { SkipBreak(size: 44) { studio.skipBreak() } }
                     Button { studio.togglePause() } label: {
                         Image(systemName: paused ? "play.fill" : "pause.fill").font(.round(20, .heavy)).foregroundStyle(.white)
                             .frame(width: 50, height: 50).background(focus ? Color.roseFill : Color.seaFill, in: Circle())
@@ -253,11 +262,7 @@ private struct SessionStrip: View {
                         Image(systemName: "stop.fill").font(.round(16)).frame(width: 44, height: 44).tile(radius: 22)
                     }.accessibilityLabel("End session")
                 }.lineLimit(1)
-                GeometryReader { geometry in
-                    Capsule().fill(Color.edge.opacity(0.65)).overlay(alignment: .leading) {
-                        Capsule().fill(focus ? Color.coral : Color.sea).frame(width: max(6, geometry.size.width * (1 - left / run.duration)))
-                    }
-                }.frame(height: 6)
+                RunBar(run: run, left: left, height: 6)
             }
         }.padding(.horizontal, 22).padding(.top, compact ? 10 : 14)
             .alert("End this session?", isPresented: $askStop) {
@@ -271,8 +276,8 @@ private struct SessionStrip: View {
             if focus {
                 HStack(spacing: 5) {
                     if run.protected { Image(systemName: "shield.fill").font(.round(13)).foregroundStyle(Color.sea).accessibilityLabel("App block bonus") }
-                    CoinCount(amount: studio.data.coinsSoFar(run, at: now), size: 15).accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(coinText(studio.data.coinsSoFar(run, at: now))) earned")
+                    CoinCount(amount: studio.data.coinsWithRounds(run, at: now), size: 15).accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(coinText(studio.data.coinsWithRounds(run, at: now))) earned")
                 }
                 HStack(spacing: 5) {
                     Circle().fill(Color(hex: studio.data.subject.color)).frame(width: 9, height: 9)
@@ -280,6 +285,44 @@ private struct SessionStrip: View {
                 }.foregroundStyle(Color.malt)
             } else if let treat = studio.data.treat { Sticker(treat.id, 34) }
         }.padding(.trailing, 2)
+    }
+}
+
+/// How far the timer is. Rounds have a piece each, and during a break only the finished ones are filled.
+private struct RunBar: View {
+    let run: Run
+    let left: TimeInterval
+    let height: CGFloat
+    private func filled(_ n: Int) -> Double {
+        let part = 1 - left / run.duration
+        guard let rounds = run.rounds else { return part }
+        if n < rounds.number || (n == rounds.number && run.mode == .rest) { return 1 }
+        return n == rounds.number ? part : 0
+    }
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(1...(run.rounds?.count ?? 1), id: \.self) { n in
+                GeometryReader { geometry in
+                    Capsule().fill(Color.edge.opacity(0.65)).overlay(alignment: .leading) {
+                        if filled(n) > 0 || run.rounds == nil {
+                            Capsule().fill(run.mode == .focus ? Color.coral : Color.sea).frame(width: max(height, geometry.size.width * filled(n)))
+                        }
+                    }
+                }
+            }
+        }.frame(height: height).accessibilityElement(children: .ignore)
+            .accessibilityLabel(run.rounds.map { "Round \($0.number) of \($0.count)" } ?? "Progress").accessibilityIdentifier("rounds")
+            .accessibilityHidden(run.rounds == nil)
+    }
+}
+
+private struct SkipBreak: View {
+    let size: CGFloat
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "forward.end.fill").font(.round(16)).foregroundStyle(Color.sea).frame(width: size, height: size).tile(radius: size / 2)
+        }.accessibilityLabel("Skip break")
     }
 }
 
@@ -349,6 +392,7 @@ private struct TimerTray: View {
                         }
                         .padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
                     }.disabled(run != nil).accessibilityIdentifier("subject")
+                    rounds
                     if !Edition.community {
                         Button { studio.panel = .blocking } label: {
                             HStack(spacing: 7) {
@@ -373,6 +417,7 @@ private struct TimerTray: View {
                     Action(title: run.started == nil ? "Resume" : "Pause", symbol: run.started == nil ? "play.fill" : "pause.fill", mint: !focus, height: compact ? 49 : 55) {
                         studio.togglePause()
                     }
+                    if !focus && run.rounds != nil { SkipBreak(size: 52) { studio.skipBreak() } }
                     Button { askStop = true } label: {
                         Image(systemName: "stop.fill").font(.round(19)).frame(width: 52, height: 52).tile(radius: 26)
                     }.accessibilityLabel("End session")
@@ -387,6 +432,22 @@ private struct TimerTray: View {
                 Button("Keep going", role: .cancel) {}
                 Button("End session", role: .destructive) { studio.finish() }
             } message: { Text(focus ? "Your study time and earned coins will be saved." : "You can start another timer whenever you like.") }
+    }
+    /// How many focus sessions follow each other.
+    var rounds: some View {
+        Menu {
+            Section("Rounds follow each other by themselves, with \(data.breakMinutes)-minute breaks between them.") {
+                Picker("Rounds", selection: $studio.data.rounds) {
+                    Text("Just once").tag(1)
+                    ForEach(2...Rounds.most, id: \.self) { Text("\($0) rounds").tag($0) }
+                }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "repeat").foregroundStyle(data.rounds > 1 ? Color.rose : Color.malt)
+                Text(Edition.community ? (data.rounds == 1 ? "Once" : "\(data.rounds) rounds") : "\(data.rounds)×")
+            }.font(.round(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 14).frame(height: compact ? 39 : 43).tile(radius: 25)
+        }.fixedSize().accessibilityLabel(data.rounds == 1 ? "Rounds, just once" : "Rounds, \(data.rounds)").accessibilityIdentifier("roundsMenu")
     }
     /// What your buddy has during the break.
     var treats: some View {
@@ -417,19 +478,13 @@ private struct TimerTray: View {
                             Image(systemName: "shield.fill").foregroundStyle(Color.sea)
                                 .accessibilityLabel("App block bonus")
                         }
-                        CoinCount(amount: data.coinsSoFar(run, at: tick.date))
+                        CoinCount(amount: data.coinsWithRounds(run, at: tick.date))
                         Text("earned").font(.round(15)).foregroundStyle(Color.malt)
                     } else {
                         Text("A little time to recharge").foregroundStyle(Color.sea).frame(maxWidth: .infinity)
                     }
                 }
-                GeometryReader { geometry in
-                    let fraction = 1 - run.remaining(tick.date) / run.duration
-                    Capsule().fill(Color.edge.opacity(0.65)).overlay(alignment: .leading) {
-                        Capsule().fill(focus ? Color.coral : Color.sea)
-                            .frame(width: max(6, geometry.size.width * fraction))
-                    }
-                }.frame(height: 7)
+                RunBar(run: run, left: run.remaining(tick.date), height: 7)
             }.padding(.horizontal, big ? 40 : 33).frame(height: compact ? 39 : 43)
         }
     }

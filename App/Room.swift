@@ -231,7 +231,10 @@ struct Room: View {
         .onChange(of: data.place) { (talk, camera, moods) = (nil, nil, [:]) }
         .onChange(of: data.seat) { withAnimation(.snappy) { (talk, camera) = (nil, nil) } }
         // What was said before the timer started or stopped no longer fits.
-        .onChange(of: data.current == nil) { withAnimation(.snappy) { talk = nil } }
+        .onChange(of: data.current?.id) {
+            withAnimation(.snappy) { talk = nil }
+            announce()
+        }
         .onChange(of: phase) { hour = .now; outlook = .now }
         .task(id: talk?.id) {
             guard talk != nil else { return }
@@ -350,14 +353,29 @@ struct Room: View {
         let (spot, scale) = data.standing(thing)
         return Spot(x: spot.x, y: spot.y - item.width * scale * Painter.shared.ratio(thing.picture) * 1.5)
     }
+    /// Your buddy says where to start, and when one round turns into the next.
+    private func announce() {
+        guard let run = data.current, let started = run.started, Date.now.timeIntervalSince(started) < 5 else { return }
+        let line: String
+        if let rounds = run.rounds, run.mode == .rest { line = "Round \(rounds.number) done! Let’s rest a little." }
+        else if let rounds = run.rounds, rounds.number > 1 { line = "Round \(rounds.number) of \(rounds.count). Here we go!" }
+        else if run.mode == .focus, let note = data.subject.note { line = "Start here: " + note }
+        else { return }
+        let at = data.sitting
+        say(data.name.isEmpty ? "Your buddy" : data.name, line, Spot(x: at.x, y: at.y - at.width * 1.5))
+    }
     /// Your buddy waves or cheers when you tap them.
     private func giggle() {
         let turn = taps[RoomScene.me, default: 0]
         taps[RoomScene.me] = turn + 1
-        let lines: [String]
+        var lines: [String]
         if data.mode == .rest { lines = ["Mmm, this is nice.", "Stretch with me!", "Five more sips.", "Wiggle those toes."] }
         else if data.current == nil { lines = ["Hi! Where shall we start?", "One little page first?", "Hee hee, that tickles!", "I sharpened the pencils."] }
         else { lines = ["We’re doing so well.", "Ooh, a good bit!", "Back to it, study buddy!", "Hee hee. Focus!"] }
+        if data.mode == .focus && data.current == nil {
+            if let note = data.subject.note { lines.insert("Next up: " + note, at: 0) }
+            if let exam = data.nextExam(at: .now), exam.daysLeft(at: .now) <= 14 { lines.insert("\(exam.name) \(countdownText(exam.daysLeft(at: .now))). Little and often!", at: 1) }
+        }
         let mood: Buddy.Mood = turn % 2 == 0 ? .wave : .cheer
         moods[RoomScene.me] = mood
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()

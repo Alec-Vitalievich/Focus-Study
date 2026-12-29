@@ -3,11 +3,10 @@ import UserNotifications
 import AVFoundation
 
 enum Panel: String, Identifiable {
-    case avatar, settings, decor, town, shop, treats, friends, journal, tasks, duration, blocking, reward
+    case avatar, settings, decor, town, shop, treats, friends, journal, tasks, duration, blocking, reward, exams, quiet
     var id: String { rawValue }
     var height: PresentationDetent {
         switch self {
-        case .reward: return .height(450)
         case .duration: return .height(465)
         default: return .large
         }
@@ -15,6 +14,9 @@ enum Panel: String, Identifiable {
 }
 
 @MainActor final class Studio: ObservableObject {
+    /// One for the whole app, so a shortcut can reach it too.
+    static let shared = Studio()
+    static let awakeSetting = "keepAwake"
     @Published var data: Profile {
         didSet {
             persist()
@@ -96,6 +98,24 @@ enum Panel: String, Identifiable {
                 (data.floor, data.wall, data.roomSeat) = (.herringbone, 2, .desk)
                 (data.look.hair, data.look.fringe) = (.long, .swept)
             }
+            if value == "rounds" || value == "roundBreak" {
+                data.subjects[0].note = "Chapter 4, question 7"
+                data.rounds = 4
+                data.exams = [Exam(name: "Biology exam", day: Exam.midday(Date() + 86400 * 12), subject: data.selected)]
+                data.setGoal(60, at: Date())
+                // The first focus session is about to end, or has just ended.
+                if value == "roundBreak" { data.begin(at: Date() - 1490) }
+            }
+            if value == "quickRounds" {
+                data.current = Run(mode: .focus, subject: data.selected, duration: 60, protected: false, rounds: Rounds(count: 2, focus: 60, rest: 40), started: Date())
+            }
+            if value == "shortcut" {
+                Task { @MainActor in
+                    let intent = StartStudying()
+                    intent.minutes = 40
+                    _ = try? await intent.perform()
+                }
+            }
             if value == "rich" {
                 data.balance = 5000
                 data.treat = nil
@@ -127,6 +147,8 @@ enum Panel: String, Identifiable {
     func showTimer() {
         let run = data.current
         LockTimer.shared.show(run, subject: data.subjects.first { $0.id == run?.subject }?.name ?? "")
+        // iOS forgets this when the app closes.
+        UIApplication.shared.isIdleTimerDisabled = run?.started != nil && UserDefaults.standard.bool(forKey: Studio.awakeSetting)
     }
     private func refreshGoal() {
         let latest = data.goalDay(at: Date())
@@ -221,6 +243,33 @@ enum Panel: String, Identifiable {
             offeringAlerts = true
         }
     }
+    /// Starts focusing and returns when it ends, after all its rounds. A session that’s already running carries on.
+    func startFromShortcut(minutes: Int?) throws -> Date {
+        check()
+        if data.current == nil {
+            var next = data
+            next.mode = .focus
+            next.begin(at: Date(), seconds: minutes.map { Double($0 * 60) })
+            activate(next)
+        } else if data.current?.started == nil { togglePause() }
+        guard let end = data.current?.phases.last?.end else { throw CocoaError(.featureUnsupported) }
+        return end
+    }
+    func skipBreak() {
+        var next = data
+        next.skipBreak(at: Date())
+        move(to: next)
+    }
+    /// Shows a timer that has moved on by itself.
+    private func move(to next: Profile) {
+        var next = next
+        Blocker.clear()
+        if let run = next.current, run.protected, let end = run.deadline {
+            do { try Blocker.enable(until: end) } catch { next.current?.protected = false }
+        }
+        data = next
+        scheduleAlert()
+    }
     private func activate(_ next: Profile) {
         guard let session = next.current, let end = session.deadline else { return }
         if session.protected {
@@ -238,7 +287,7 @@ enum Panel: String, Identifiable {
     func togglePause() {
         guard let run = data.current else { return }
         let date = Date()
-        if run.remaining(date) <= 0 { finish(); return }
+        if run.remaining(date) <= 0 { check(); return }
         if run.started == nil {
             var next = data
             next.current?.started = date
@@ -250,20 +299,31 @@ enum Panel: String, Identifiable {
         }
     }
     func check() {
-        if let run = data.current, run.remaining(.now) <= 0 { finish() }
+        if let run = data.current, run.remaining(.now) <= 0 {
+            var next = data
+            let ended = next.advance(to: .now)
+            move(to: next)
+            bell?.play()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if let ended { show(ended) }
+        }
         if let goalDay, goalDay.end <= .now { refreshGoal() }
     }
+    /// Stops early.
     func finish() {
-        guard let run = data.current else { return }
-        let now = Date()
-        let completed = run.remaining(now) <= 0
+        // It may have run out while the question was open.
+        check()
+        guard data.current != nil else { return }
         Blocker.clear()
-        receipt = data.finish(at: now)
+        let ended = data.finish(at: Date())
         scheduleAlert()
-        if completed { bell?.play() }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        // Changing the panel would throw away an unsaved character or room, or close a backup in progress.
-        if let panel, [.avatar, .decor, .settings].contains(panel) { rewardWaiting = true }
+        if let ended { show(ended) }
+    }
+    private func show(_ ended: Receipt) {
+        receipt = ended
+        // Changing the panel would throw away an unsaved character, room or date (the journal opens those too), or close a backup in progress.
+        if let panel, [.avatar, .decor, .settings, .exams, .journal].contains(panel) { rewardWaiting = true }
         else {
             rewardWaiting = false
             panel = .reward
@@ -285,15 +345,30 @@ enum Panel: String, Identifiable {
     }
     func scheduleAlert() {
         let center = UNUserNotificationCenter.current()
-        let id = "PetalStudy.session"
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        center.removeDeliveredNotifications(withIdentifiers: [id])
-        guard data.alerts, let run = data.current, let end = run.deadline, end > Date() else { return }
-        let content = UNMutableNotificationContent()
-        content.title = run.mode == .focus ? "Focus session complete" : "Break finished"
-        content.body = run.mode == .focus ? "Your coins are ready. Time to stretch!" : "Ready for another study session?"
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) { _ in }
+        // The first one kept its name from before there were rounds.
+        let ids = (0..<Rounds.most * 2).map { $0 == 0 ? "PetalStudy.session" : "PetalStudy.session.\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        guard data.alerts, let run = data.current else { return }
+        let phases = run.phases
+        var number = run.rounds?.number ?? 1
+        for (n, phase) in phases.enumerated() where n < ids.count {
+            let content = UNMutableNotificationContent()
+            if n == phases.count - 1 {
+                content.title = phase.mode == .focus ? "Focus session complete" : "Break finished"
+                content.body = phase.mode == .focus ? "Your coins are ready. Time to stretch!" : "Ready for another study session?"
+            } else if phase.mode == .focus {
+                content.title = "Break time!"
+                content.body = "Round \(number) of \(run.rounds?.count ?? 1) is done. Rest for \(timeText(run.rounds?.rest ?? 0))."
+            } else {
+                number += 1
+                content.title = "Back to it, study buddy"
+                content.body = "Round \(number) of \(run.rounds?.count ?? 1) has started."
+            }
+            content.sound = .default
+            guard phase.end > Date() else { continue }
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, phase.end.timeIntervalSinceNow), repeats: false)
+            center.add(UNNotificationRequest(identifier: ids[n], content: content, trigger: trigger)) { _ in }
+        }
     }
 }

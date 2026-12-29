@@ -2,34 +2,64 @@ name: Check changes
 # Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: UI tests to run, with spaces between them. Empty runs them all, and none skips them.
+        default: ''
+      small:
+        description: UI tests to run on the small iPhone. None skips them.
+        default: testRounds testRoundsMenuAndNote testExams testQuietPhone testSmallTimerAndHello
+      update:
+        description: Also install over the last release and open a save from it
+        type: boolean
+        default: true
+      computer:
+        description: Try another one when none of these come free
+        type: choice
+        options: [macos-26, macos-15, macos-15-intel, macos-26-intel]
+        default: macos-26
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref }}-${{ inputs.computer }}
   cancel-in-progress: true
 jobs:
-  build:
-    runs-on: macos-26
-    timeout-minutes: 45
+  iphone:
+    runs-on: ${{ inputs.computer }}
+    timeout-minutes: 120
+    # One computer for everything: a second one can take a long time to come free.
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test and build unsigned IPA
+      - name: Logic checks
         run: |
-          set -eo pipefail
-          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
           swiftc App/AppLook.swift App/Domain.swift App/Look.swift App/World.swift App/BackupLog.swift Tests/BackupTests.swift Tests/WorldTests.swift Tests/StudyTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
-          python3 release.py build
-      - name: Use the app in an iPhone simulator
+      - name: Build for the simulator
+        id: build
+        run: bash Tests/CI/build.sh
+      - name: Update over the last release
+        if: ${{ inputs.update }}
+        run: bash Tests/CI/update.sh
+      - name: iPhone 17
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.tests != 'none' }}
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: bash Tests/CI/screens.sh iphone "$DEVICE"
+      - name: iPhone SE
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.small != 'none' }}
+        env:
+          TESTS: ${{ inputs.small }}
         run: |
-          set -eo pipefail
-          device="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-          xcodebuild test -project PetalStudy.xcodeproj -scheme PetalStudy -destination "id=$device" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | grep -E 'error:|Test Case|Executed|\*\*'
+          xcrun simctl shutdown "$DEVICE"
+          bash Tests/CI/screens.sh small "$(xcrun simctl create Small 'iPhone SE (3rd generation)' "$RUNTIME")"
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: bash Tests/CI/pictures.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: screens
-          path: ${{ runner.temp }}/screens.xcresult
+          path: ${{ runner.temp }}/*.xcresult
+          retention-days: 3

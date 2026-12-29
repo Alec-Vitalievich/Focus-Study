@@ -514,7 +514,9 @@ struct TownMap {
         var previous = [Int?](repeating: nil, count: points.count)
         var left = Set(points.indices)
         for p in [paths[a.path].0, paths[a.path].1] { cost[p] = a.spot.distance(to: points[p]) }
-        while let here = left.min(by: { cost[$0] < cost[$1] }), cost[here] < .infinity {
+        // In the points’ own order. A set’s order changes, and of two equally long ways round the square
+        // it would pick a different one each time, so people out for a walk would jump between them.
+        while let here = points.indices.filter(left.contains).min(by: { cost[$0] < cost[$1] }), cost[here] < .infinity {
             left.remove(here)
             for path in paths where path.0 == here || path.1 == here {
                 let next = path.0 == here ? path.1 : path.0

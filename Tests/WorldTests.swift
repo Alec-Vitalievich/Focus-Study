@@ -122,5 +122,8 @@ func checkWorld() throws {
             precondition(town.nearest(a).spot.distance(to: a) < 0.001 && a.distance(to: town.stroll(person, at: start + second + 0.5).spot) < 0.1)
         }
     }
+    // Two ways round the square are equally long, and it’s always the same one.
+    let ways = (0..<200).map { _ in town.route(from: town.points[0], to: town.points[2]) }
+    precondition(ways.allSatisfy { $0 == ways[0] })
     precondition(map.door(near: Spot(x: 0.98, y: 1)) == .cafe && map.door(near: Spot(x: 0.5, y: 0)) == nil)
 }

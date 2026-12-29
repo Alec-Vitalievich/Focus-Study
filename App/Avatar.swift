@@ -59,11 +59,14 @@ struct Tint: Hashable {
         let light = (0.3 * own[0] + 0.59 * own[1] + 0.11 * own[2]) / 255
         let keep = kind == .hair ? 0.12 + 0.5 * pow(light, 1.6) : 0.18, pale = kind == .hair ? 0.45 : 0.35
         let depth = (1 - keep) * (kind == .hair ? 0.45 + keep : 1)
-        return (0..<3).map { n in
-            let middle = own[n], dark = middle * keep + line[n] * depth, light = middle * pale + mark[n] * (1 - pale)
-            return (0...255).map { level in
+        return (0..<3).map { (n: Int) -> [UInt8] in
+            let middle: Double = own[n]
+            let dark: Double = middle * keep + line[n] * depth
+            let light: Double = middle * pale + mark[n] * (1 - pale)
+            return (0...255).map { (level: Int) -> UInt8 in
                 let g = Double(level) / 255
-                return UInt8(min(255, max(0, (g < 0.5 ? dark + (middle - dark) * g * 2 : middle + (light - middle) * (g - 0.5) * 2).rounded())))
+                let shade: Double = g < 0.5 ? dark + (middle - dark) * g * 2 : middle + (light - middle) * (g - 0.5) * 2
+                return UInt8(min(255, max(0, shade.rounded())))
             }
         }
     }
