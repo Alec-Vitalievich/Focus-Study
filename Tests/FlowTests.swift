@@ -175,12 +175,10 @@ import XCTest
                 tap("Sage")
                 shot("Preview, sofa in sage")
                 // The shop behind has a button with the same name, so this takes the one in front.
-                var close: XCUIElement?
-                for _ in 0..<5 where close == nil {
-                    sleep(1)
-                    close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
-                }
-                try XCTUnwrap(close).tap()
+                // It is touched where it stands on the screen: XCTest on iOS 26 says neither of them can be tapped.
+                let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex
+                for one in close { print("PROBE Close", one.frame, one.isHittable) }
+                try XCTUnwrap(close.last).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 XCTAssertTrue(app.buttons["buy"].waitForNonExistence(timeout: 4), "The preview is still open")
             }
         }
