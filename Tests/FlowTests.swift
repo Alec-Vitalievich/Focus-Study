@@ -601,9 +601,13 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Only on days you haven’t studied yet. It stops after a week without opening the app."].waitForExistence(timeout: 8))
         XCTAssertEqual(toggle.value as? String, "1")
         shot("Study reminder")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: toggle)
-        waitForExpectations(timeout: 8)
+        // Permission is there from now on, so it has to follow every tap.
+        for wanted in ["0", "1", "0"] {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let done = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: toggle)], timeout: 8)
+            shot("Reminder switched to \(wanted)")
+            XCTAssertEqual(done, .completed, "PROBE \(wanted) \(toggle.value ?? "") \(toggle.frame)")
+        }
     }
     /// Pages follow the phone’s text size, and the home screen grows only as far as it fits.
     func testPhoneTextSize() {

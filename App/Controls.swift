@@ -306,7 +306,7 @@ struct Preferences: View {
                 }))
                 if studio.data.reminder != nil {
                     DatePicker("Remind me at", selection: reminderTime, displayedComponents: .hourAndMinute)
-                    Hint("Only on days you haven’t studied yet. It stops after a week without opening the app.")
+                    Hint("Only on days you haven’t studied yet. It stops after a week without opening the app.").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if error {
                     Hint("To get notifications, allow them for Benkyo Buddy in the Settings app.")
