@@ -175,7 +175,11 @@ import XCTest
                 tap("Sage")
                 shot("Preview, sofa in sage")
                 // The shop behind has a button with the same name, so this takes the one in front.
-                let close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+                var close: XCUIElement?
+                for _ in 0..<5 where close == nil {
+                    sleep(1)
+                    close = app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }
+                }
                 try XCTUnwrap(close).tap()
                 XCTAssertTrue(app.buttons["buy"].waitForNonExistence(timeout: 4), "The preview is still open")
             }
@@ -503,7 +507,9 @@ import XCTest
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 6) { allow.tap() }
-        XCTAssertEqual(toggle.value as? String, "1")
+        // iOS takes a moment to pass the answer on.
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 8)
         // A reward waits for open settings, so close them.
         tap("Close")
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))

@@ -243,6 +243,8 @@ struct Page<Content: View>: View {
             }.scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
         }.foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose)
             .font(.round(16, .semibold)).buttonStyle(Bounce()).presentationCornerRadius(32)
+            // Apple’s own menus and wheels stop growing where the rest of the page does.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .presentationDragIndicator(.visible)
             .interactiveDismissDisabled(unsaved)
             .alert("Discard your changes?", isPresented: $leaving) {
@@ -261,7 +263,8 @@ struct PickerBar: View {
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { index = i }
                 } label: {
-                    Text(labels[i]).font(.round(15)).lineLimit(1).minimumScaleFactor(0.5)
+                    // Four or more words side by side have no room to grow much.
+                    Text(labels[i]).font(labels.count > 3 ? .snug(15) : .round(15)).lineLimit(1).minimumScaleFactor(0.5)
                         .foregroundStyle(index == i ? Color.rose : Color.malt)
                         .frame(maxWidth: .infinity).frame(height: 38)
                         .background(index == i ? Color.raised : .clear, in: Capsule())

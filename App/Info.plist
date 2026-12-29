@@ -7,8 +7,8 @@
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-<key>CFBundleVersion</key><string>13</string>
-<key>CFBundleShortVersionString</key><string>2.3.0</string>
+<key>CFBundleVersion</key><string>14</string>
+<key>CFBundleShortVersionString</key><string>2.3.1</string>
 <key>CFBundleDisplayName</key><string>Benkyo Buddy</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSSupportsLiveActivities</key><true/>
