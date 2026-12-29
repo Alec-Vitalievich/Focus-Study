@@ -312,7 +312,7 @@ struct Room: View {
                         let usual: CGFloat = at.y * height - at.width * width * 0.34, over: CGFloat = usual - lowest + 16
                         let y: CGFloat = over >= 0 && over < 60 ? lowest - 16 : usual
                         Button { sit(seat.id) } label: {
-                            Label("Sit", systemImage: "plus").font(.round(at.width > 0.14 ? 14 : 12, .heavy)).foregroundStyle(Color.rose)
+                            Label("Sit", systemImage: "plus").font(.snug(at.width > 0.14 ? 14 : 12, .heavy)).foregroundStyle(Color.rose)
                                 .padding(.horizontal, 10).frame(height: at.width > 0.14 ? 30 : 25).floating().frame(minWidth: 44, minHeight: 44)
                         }.accessibilityLabel("Sit in seat \(seat.id + 1)").accessibilityIdentifier("seat-\(seat.id)")
                             .position(x: at.x * width, y: y)
@@ -416,12 +416,12 @@ struct Room: View {
     private func bubble(_ talk: Talk) -> some View {
         VStack(spacing: 7) {
             HStack(spacing: 6) {
-                Text(talk.name).font(.round(15, .heavy)).foregroundStyle(Color.rose)
+                Text(talk.name).font(.snug(15, .heavy)).foregroundStyle(Color.rose)
                 if let person = talk.person, let met = data.met[person.id] {
-                    Text(met == 1 ? "1 session together" : "\(met) sessions together").font(.round(12)).foregroundStyle(Color.malt)
+                    Text(met == 1 ? "1 session together" : "\(met) sessions together").font(.snug(12)).foregroundStyle(Color.malt)
                 }
             }
-            Text(talk.line).font(.round(15)).multilineTextAlignment(.center)
+            Text(talk.line).font(.snug(15)).multilineTextAlignment(.center)
             if let person = talk.person {
                 HStack(spacing: 8) {
                     action("Wave", "hand.wave.fill") { act(.wave, "\(person.name) waves back!", to: person, talk) }
@@ -436,7 +436,7 @@ struct Room: View {
     }
     private func action(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            Label(title, systemImage: symbol).font(.round(12, .heavy)).labelStyle(.titleAndIcon).foregroundStyle(Color.rose)
+            Label(title, systemImage: symbol).font(.snug(12, .heavy)).labelStyle(.titleAndIcon).foregroundStyle(Color.rose)
                 .padding(.horizontal, 9).frame(height: 32).background(Color.blush, in: Capsule()).frame(minHeight: 40)
         }
     }

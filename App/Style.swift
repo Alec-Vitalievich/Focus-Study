@@ -12,11 +12,13 @@ extension Color {
     // Text and icons. Rose and sea get lighter at night, so white sits on roseFill and seaFill instead.
     static var cocoa: Color { Color(light: 0x54372F, dark: 0xF6E6D9) }
     static var malt: Color { Color(light: 0x89685B, dark: 0xCDB2A3) }
-    static var rose: Color { Color(light: 0xCF5569, dark: 0xFF9DAA) }
-    static var sea: Color { Color(light: 0x418573, dark: 0x8CCFB7) }
+    static var rose: Color { Color(light: 0xC4485D, dark: 0xFF9DAA) }
+    static var sea: Color { Color(light: 0x3B7B6A, dark: 0x8CCFB7) }
     static var coral: Color { Color(light: 0xF88191, dark: 0xE27786) }
-    static var roseFill: Color { Color(light: 0xCF5569, dark: 0xB24A5D) }
-    static var seaFill: Color { Color(light: 0x418573, dark: 0x4A9580) }
+    static var roseFill: Color { Color(light: 0xC4485D, dark: 0xB24A5D) }
+    static var seaFill: Color { Color(light: 0x3B7B6A, dark: 0x3C7D6B) }
+    /// Words on the big pastel buttons. White was hard to read on them by day.
+    static var ink: Color { Color(light: 0x45281F, dark: 0xFFFFFF) }
     // Surfaces, from the back to the front.
     static var paper: Color { Color(light: 0xFFFAF0, dark: 0x211613) }
     static var milk: Color { Color(light: 0xFFFDF8, dark: 0x30221D) }
@@ -60,7 +62,10 @@ struct WindowAppearance: UIViewRepresentable {
             NotificationCenter.default.addObserver(self, selector: #selector(sizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
         }
         required init?(coder: NSCoder) { fatalError("Not used in a storyboard") }
-        @objc private func sizeChanged() { apply() }
+        @objc private func sizeChanged() {
+            LookStore.shared.follow(UIApplication.shared.preferredContentSizeCategory)
+            apply()
+        }
         func apply() {
             guard let window else { return }
             if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
@@ -105,13 +110,19 @@ struct Dressed<Content: View>: View {
         content()
             .fontDesign(LookStore.shared.look.text.design)
             .tint(Color.rose)
+            .onAppear { LookStore.shared.follow(UIApplication.shared.preferredContentSizeCategory) }
             .background(WindowAppearance(appearance: appearance, size: LookStore.shared.look.size))
     }
 }
 
 extension Font {
-    static func round(_ size: CGFloat, _ weight: Weight = .bold) -> Font {
-        .system(size: size * LookStore.shared.look.size.factor, weight: weight, design: .chosen(or: .rounded))
+    /// Follows the phone’s text size and the one chosen in Settings.
+    static func round(_ size: CGFloat, _ weight: Weight = .bold) -> Font { lettering(size, weight, limit: 1.5) }
+    /// For the places that can’t grow, such as the timer and the labels over the painted rooms.
+    static func snug(_ size: CGFloat, _ weight: Weight = .bold) -> Font { lettering(size, weight, limit: 1.2) }
+    private static func lettering(_ size: CGFloat, _ weight: Weight, limit: Double) -> Font {
+        let store = LookStore.shared
+        return .system(size: size * store.look.size.scale(phone: store.phone, limit: limit), weight: weight, design: .chosen(or: .rounded))
     }
 }
 
@@ -132,7 +143,7 @@ struct CoinCount: View {
     var body: some View {
         HStack(spacing: 5) {
             Sticker("coin", size * 1.34)
-            Text("\(amount)").font(.round(size, .heavy)).monospacedDigit().foregroundStyle(Color.cocoa)
+            Text("\(amount)").font(.snug(size, .heavy)).monospacedDigit().foregroundStyle(Color.cocoa)
         }.fixedSize()
     }
 }
@@ -161,9 +172,9 @@ struct Action: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if let symbol { Image(systemName: symbol).font(.round(18, .heavy)).accessibilityHidden(true) }
-                Text(title).font(.round(20, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.round(20, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .foregroundStyle(.white).shadow(color: .black.opacity(0.09), radius: 1, y: 1)
+            .foregroundStyle(Color.ink)
             .frame(maxWidth: .infinity).frame(height: height)
             .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.23), lineWidth: 1.5))
@@ -197,7 +208,7 @@ struct RoundButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.round(size * 0.44, .bold))
+            Image(systemName: symbol).font(.snug(size * 0.44, .bold))
                 .foregroundStyle(active ? Color.rose : Color.cocoa).frame(width: size, height: size).floating()
         }.accessibilityLabel(label)
     }
@@ -217,10 +228,10 @@ struct Page<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Sticker(icon, 35)
-                Text(title).font(.round(25, .heavy)).minimumScaleFactor(0.75).lineLimit(1)
+                Text(title).font(.round(25, .heavy)).minimumScaleFactor(0.5).lineLimit(1)
                 Spacer()
                 Button { if unsaved { leaving = true } else { dismiss() } } label: {
-                    Image(systemName: "xmark").font(.round(16, .heavy)).frame(width: 40, height: 40)
+                    Image(systemName: "xmark").font(.snug(16, .heavy)).frame(width: 40, height: 40)
                         .background(Color.edge.opacity(0.65), in: Circle())
                 }.accessibilityLabel("Close")
             }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
@@ -250,7 +261,7 @@ struct PickerBar: View {
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { index = i }
                 } label: {
-                    Text(labels[i]).font(.round(15)).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(labels[i]).font(.round(15)).lineLimit(1).minimumScaleFactor(0.5)
                         .foregroundStyle(index == i ? Color.rose : Color.malt)
                         .frame(maxWidth: .infinity).frame(height: 38)
                         .background(index == i ? Color.raised : .clear, in: Capsule())

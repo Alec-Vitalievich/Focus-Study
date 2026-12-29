@@ -12,10 +12,19 @@ import Observation
             UserDefaults.standard.set(try? JSONEncoder().encode(look), forKey: Self.setting)
         }
     }
+    /// The phone’s own text size, where 1 is what phones come with.
+    private(set) var phone = 1.0
     @ObservationIgnored private var colours: [Int: Color] = [:]
 
     private init() {
         look = UserDefaults.standard.data(forKey: Self.setting).flatMap { try? JSONDecoder().decode(AppLook.self, from: $0) } ?? AppLook()
+        follow(UITraitCollection.current.preferredContentSizeCategory)
+    }
+
+    func follow(_ category: UIContentSizeCategory) {
+        guard category != .unspecified else { return }
+        let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: UITraitCollection(preferredContentSizeCategory: category)) / 17
+        if abs(size - phone) > 0.001 { phone = size }
     }
 
     func colour(light: Int, dark: Int) -> Color {

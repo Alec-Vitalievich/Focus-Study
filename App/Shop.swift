@@ -19,7 +19,7 @@ struct Shop: View {
             HStack {
                 CoinCount(amount: studio.data.balance, size: 19)
                 Spacer()
-                Text(Edition.community ? "2 coins/min" : "2 coins/min  ·  3 with block").font(.round(14)).foregroundStyle(Color.malt)
+                Text("2 coins/min").font(.round(14)).foregroundStyle(Color.malt)
             }
             Button { sets.toggle() } label: {
                 HStack(spacing: 10) {

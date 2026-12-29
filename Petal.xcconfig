@@ -1,4 +1,4 @@
-// Set a unique identifier and your Apple Developer team for both targets.
+// Set a unique identifier and your Apple Developer team for the app and its Lock Screen timer.
 PETAL_ID = studio.petalstudy.PetalStudy
 DEVELOPMENT_TEAM =
 

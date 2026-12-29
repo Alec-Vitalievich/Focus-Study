@@ -5,6 +5,8 @@ struct Journal: View {
     @State private var tab = 0
     @State private var date = Date.now
     @State private var day: Date?
+    @State private var editing: Entry?
+    @State private var all = false
     private var month: Bool { tab == 1 }
     private var cal: Calendar { .current }
     private var report: Report { Report(studio.data.history, around: date, month: month) }
@@ -15,14 +17,14 @@ struct Journal: View {
     }
     func move(_ step: Int) {
         date = cal.date(byAdding: month ? .month : .weekOfYear, value: step, to: report.period.start) ?? date
-        day = nil
+        (day, all) = (nil, false)
     }
     var body: some View {
         let summary = report
         let subjects = studio.data.subjects.sorted { summary.totals[$0.id, default: 0] > summary.totals[$1.id, default: 0] }
         Page(title: "Study journal", icon: "Journal") {
             PickerBar(labels: ["Week", "Month"], index: $tab)
-                .onChange(of: tab) { _, _ in date = .now; day = nil }
+                .onChange(of: tab) { _, _ in date = .now; day = nil; all = false }
             HStack {
                 Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44,height: 44).tile(radius: 22) }.accessibilityLabel("Previous period")
                 Spacer()
@@ -62,6 +64,7 @@ struct Journal: View {
                     Text("\(day.formatted(.dateTime.month().day()))  ·  \(timeText(row.time))\(met(row) ? "  ·  Goal met" : "")").font(.round(15)).foregroundStyle(Color.rose)
                 }
             }.padding(19).tile()
+            sessions(summary)
             GoalCard()
             ExamCard()
             GiftCard()
@@ -91,6 +94,35 @@ struct Journal: View {
                 Spacer()
                 Text(timeText(studio.data.history.flatMap(\.spans).reduce(0) { $0 + $1.duration }))
             }.padding(16).tile()
+        }
+    }
+    /// The chosen day’s sessions, or the latest ones. Tapping one corrects it.
+    @ViewBuilder private func sessions(_ summary: Report) -> some View {
+        let list = studio.data.sessions(in: day.map { cal.wholeDay($0) } ?? summary.period)
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(day.map { "Sessions on " + $0.formatted(.dateTime.day().month()) } ?? "Sessions").font(.round(21, .heavy))
+                Hint("Tap one to correct or delete it.")
+                ForEach(all ? list : Array(list.prefix(3))) { entry in
+                    let subject = studio.data.subjects.first { $0.id == entry.subject }
+                    Button { editing = entry } label: {
+                        HStack(spacing: 10) {
+                            Circle().fill(Color(hex: subject?.color ?? 0xA28CE2)).frame(width: 13, height: 13)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(subject?.name ?? "").lineLimit(2).multilineTextAlignment(.leading)
+                                Text(entry.began).font(.round(14)).foregroundStyle(Color.malt)
+                            }
+                            Spacer()
+                            Text(timeText(entry.length)).fixedSize()
+                            Image(systemName: "chevron.right").font(.round(13, .heavy)).foregroundStyle(Color.malt)
+                        }.frame(minHeight: 54)
+                    }.accessibilityIdentifier("session")
+                }
+                if list.count > 3 {
+                    Button(all ? "Show fewer" : "Show all \(list.count)") { all.toggle() }.foregroundStyle(Color.rose).frame(minHeight: 44)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
+                .sheet(item: $editing) { SessionPage(entry: $0).presentationBackground(Color.paper) }
         }
     }
     private func met(_ row: (date: Date, time: Double)) -> Bool {
@@ -127,6 +159,63 @@ struct Journal: View {
                 }.accessibilityLabel("\(row.date.formatted(date: .abbreviated, time: .omitted)), \(timeText(row.time))\(done ? ", goal met" : "")").accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+}
+
+private extension Entry {
+    var began: String { (spans.first?.start ?? .now).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) }
+}
+
+/// Puts a session right: the wrong task, a timer that was left running, or one that shouldn’t be there.
+private struct SessionPage: View {
+    @EnvironmentObject var studio: Studio
+    @Environment(\.dismiss) private var dismiss
+    let entry: Entry
+    @State private var subject: UUID
+    @State private var minutes: Int
+    @State private var deleting = false
+    private let most: Int
+    init(entry: Entry) {
+        self.entry = entry
+        most = Int((entry.length + 0.001) / 60)
+        _subject = State(initialValue: entry.subject)
+        _minutes = State(initialValue: most)
+    }
+    private var changed: Bool { subject != entry.subject || minutes != most }
+    var body: some View {
+        Page(title: "Study session", icon: "book", unsaved: changed) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.began).font(.round(18, .heavy))
+                Text("\(timeText(entry.length)), \(coinText(entry.coins)) earned").foregroundStyle(Color.malt)
+            }
+            HStack {
+                Text("Study task")
+                Spacer()
+                Picker("Study task", selection: $subject) {
+                    ForEach(studio.data.subjects.filter { !$0.archived || $0.id == entry.subject }) { Text($0.name).tag($0.id) }
+                }.labelsHidden().tint(.rose).accessibilityIdentifier("sessionTask")
+            }.padding().tile()
+            if most > 1 {
+                Text("Length").font(.round(17))
+                Picker("Length", selection: $minutes) {
+                    ForEach(1...most, id: \.self) { Text($0 == 1 ? "1 minute" : "\($0) minutes").font(.round(19)).tag($0) }
+                }.pickerStyle(.wheel).frame(height: 140).clipped()
+                Hint("If the timer was left running, choose how long you really studied. The extra time comes off the end.")
+            }
+            Action(title: "Save changes", symbol: "checkmark") {
+                studio.data.correct(entry.id, subject: subject, seconds: minutes == most ? nil : Double(minutes * 60))
+                dismiss()
+            }.disabled(!changed)
+            Button("Delete session") { deleting = true }.foregroundStyle(Color.rose).frame(maxWidth: .infinity).frame(minHeight: 44)
+            Hint("Your coins stay as they are. Your totals, daily goal and streak are counted again.")
+        }
+        .alert("Delete this session?", isPresented: $deleting) {
+            Button("Delete", role: .destructive) {
+                studio.data.deleteSession(entry.id)
+                dismiss()
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: { Text("It comes out of your journal for good. You keep the coins.") }
     }
 }
 

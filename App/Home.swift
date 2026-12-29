@@ -2,7 +2,6 @@ import SwiftUI
 import Combine
 
 @main struct PetalStudyApp: App {
-    @UIApplicationDelegateAdaptor(PetalDelegate.self) private var delegate
     @StateObject private var studio = Studio.shared
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     #if DEBUG
@@ -17,7 +16,7 @@ import Combine
     var body: some Scene {
         WindowGroup {
             Dressed(appearance: appearance) { Home() }
-                .environmentObject(studio).environmentObject(studio.friends)
+                .environmentObject(studio)
                 .modifier(AutoBackups(worthKeeping: studio.worthBackingUp))
         }
     }
@@ -51,7 +50,7 @@ struct Home: View {
                         VStack(spacing: 0) {
                             HStack {
                                 Sticker("petal", 39)
-                                Text("Benkyo Buddy").font(.round(29, .heavy))
+                                Text("Benkyo Buddy").font(.snug(29, .heavy))
                             }.padding(.top, safe.top + 31)
                             Spacer()
                             TimerTray(compact: h < 660, big: h >= 660)
@@ -85,16 +84,13 @@ struct Home: View {
             .frame(width: w, height: h)
             }.scrollDisabled(h <= displayHeight + 1).scrollIndicators(.hidden).ignoresSafeArea().modifier(ClearTop())
         }
-        .font(.round(16)).foregroundStyle(Color.cocoa).tint(.rose).buttonStyle(Bounce())
+        .font(.snug(16)).foregroundStyle(Color.cocoa).tint(.rose).buttonStyle(Bounce())
         .onReceive(ticks) { _ in if phase == .active { studio.check() } }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active { studio.foreground() }
         }
-        .onReceive(InvitationCenter.shared.$invitation) { metadata in
-            if metadata != nil { studio.panel = .friends }
-        }
         .sheet(item: $studio.panel, onDismiss: { studio.sheetClosed() }) { page in
-            destination(page).presentationDetents([page == .reward ? .height(rewardHeight) : page.height, .large])
+            destination(page).presentationDetents([page == .reward ? .height(rewardHeight * grown) : page == .duration ? .height(465 * grown) : .large, .large])
                 .presentationBackground(Color.paper)
         }
         .alert("Benkyo Buddy", isPresented: Binding(get: { studio.message != nil }, set: { if !$0 { studio.message = nil } })) {
@@ -112,6 +108,8 @@ struct Home: View {
         } message: { Text("Your timer has started. Benkyo Buddy can let you know when it ends, even if your phone is locked.") }
     }
 
+    /// Pages need more room when their words are larger.
+    private var grown: CGFloat { max(1, LookStore.shared.look.size.scale(phone: LookStore.shared.phone, limit: 1.5)) }
     private var rewardHeight: CGFloat {
         guard let receipt = studio.receipt else { return 450 }
         return 450 + (receipt.studied > 0 ? 98 : 0) + (receipt.goal != nil ? 75 : 0)
@@ -127,8 +125,6 @@ struct Home: View {
         case .tasks: Subjects()
         case .journal: Journal()
         case .duration: DurationPage()
-        case .friends: FriendsPage()
-        case .blocking: BlockingPage()
         case .reward: Reward()
         case .exams: ExamsPage()
         case .quiet: QuietPage()
@@ -151,7 +147,7 @@ struct Home: View {
                             .overlay(Circle().strokeBorder(Color.rim, lineWidth: 3))
                             .shadow(color: .shade.opacity(0.28), radius: 2, y: 3)
                             .overlay(alignment: .bottomTrailing) {
-                                Image(systemName: "pencil").font(.round(11, .heavy)).foregroundStyle(.white)
+                                Image(systemName: "pencil").font(.snug(11, .heavy)).foregroundStyle(.white)
                                     .frame(width: 17, height: 17).background(Color.roseFill, in: Circle())
                                     .overlay(Circle().strokeBorder(Color.rim, lineWidth: 1)).offset(x: 1, y: 1)
                             }
@@ -182,8 +178,8 @@ struct Home: View {
                         HStack(spacing: 6) {
                             Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.rose)
                             Text(studio.data.place.title).lineLimit(1).minimumScaleFactor(0.8)
-                            Image(systemName: "map.fill").font(.round(12, .heavy)).foregroundStyle(Color.malt)
-                        }.font(.round(15, .heavy)).padding(.horizontal, 14).frame(height: 39).floating().frame(height: 44)
+                            Image(systemName: "map.fill").font(.snug(12, .heavy)).foregroundStyle(Color.malt)
+                        }.font(.snug(15, .heavy)).padding(.horizontal, 14).frame(height: 39).floating().frame(height: 44)
                     }.accessibilityLabel("Location, \(studio.data.place.title)")
                     Spacer()
                     if studio.data.place == .bedroom {
@@ -210,7 +206,7 @@ private struct GoalPill: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if today.met {
-                    Image(systemName: "checkmark.circle.fill").font(.round(15, .heavy)).foregroundStyle(Color.sea)
+                    Image(systemName: "checkmark.circle.fill").font(.snug(15, .heavy)).foregroundStyle(Color.sea)
                     Text("Goal met")
                 } else {
                     Circle().stroke(Color.edge, lineWidth: 3)
@@ -221,7 +217,7 @@ private struct GoalPill: View {
                         }.frame(width: 13, height: 13)
                     Text(today.text)
                 }
-            }.font(.round(13, .heavy)).lineLimit(1).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
+            }.font(.snug(13, .heavy)).lineLimit(1).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
         }.accessibilityLabel(today.met ? "Daily goal met, \(timeText(today.seconds)) today. Open journal" : "Daily goal, \(today.text) today. Open journal")
             .accessibilityIdentifier("goal")
     }
@@ -246,20 +242,20 @@ private struct SessionStrip: View {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 5) {
                             Sticker(focus ? "book" : "cup", 19)
-                            Text(paused ? "Paused" : focus ? "Focusing" : "On a break").font(.round(14, .heavy))
+                            Text(paused ? "Paused" : focus ? "Focusing" : "On a break").font(.snug(14, .heavy))
                         }
-                        Text(clockText(left)).font(.round(compact ? 37 : 42, .heavy)).monospacedDigit().tracking(-1.2)
+                        Text(clockText(left)).font(.snug(compact ? 37 : 42, .heavy)).monospacedDigit().tracking(-1.2)
                             .accessibilityLabel("\(clockText(left)) remaining").accessibilityIdentifier("time")
                     }.fixedSize()
                     Spacer(minLength: 4)
                     details(run, tick.date)
                     if !focus && run.rounds != nil { SkipBreak(size: 44) { studio.skipBreak() } }
                     Button { studio.togglePause() } label: {
-                        Image(systemName: paused ? "play.fill" : "pause.fill").font(.round(20, .heavy)).foregroundStyle(.white)
+                        Image(systemName: paused ? "play.fill" : "pause.fill").font(.snug(20, .heavy)).foregroundStyle(.white)
                             .frame(width: 50, height: 50).background(focus ? Color.roseFill : Color.seaFill, in: Circle())
                     }.accessibilityLabel(paused ? "Resume" : "Pause")
                     Button { askStop = true } label: {
-                        Image(systemName: "stop.fill").font(.round(16)).frame(width: 44, height: 44).tile(radius: 22)
+                        Image(systemName: "stop.fill").font(.snug(16)).frame(width: 44, height: 44).tile(radius: 22)
                     }.accessibilityLabel("End session")
                 }.lineLimit(1)
                 RunBar(run: run, left: left, height: 6)
@@ -272,16 +268,12 @@ private struct SessionStrip: View {
     }
     @ViewBuilder private func details(_ run: Run, _ now: Date) -> some View {
         VStack(alignment: .trailing, spacing: 4) {
-            if let partner = run.companion { Text("with \(partner)").font(.round(13)).foregroundStyle(Color.malt) }
             if focus {
-                HStack(spacing: 5) {
-                    if run.protected { Image(systemName: "shield.fill").font(.round(13)).foregroundStyle(Color.sea).accessibilityLabel("App block bonus") }
-                    CoinCount(amount: studio.data.coinsWithRounds(run, at: now), size: 15).accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(coinText(studio.data.coinsWithRounds(run, at: now))) earned")
-                }
+                CoinCount(amount: studio.data.coinsWithRounds(run, at: now), size: 15).accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(coinText(studio.data.coinsWithRounds(run, at: now))) earned")
                 HStack(spacing: 5) {
                     Circle().fill(Color(hex: studio.data.subject.color)).frame(width: 9, height: 9)
-                    Text(studio.data.subject.name).font(.round(13)).minimumScaleFactor(0.8)
+                    Text(studio.data.subject.name).font(.snug(13)).minimumScaleFactor(0.8)
                 }.foregroundStyle(Color.malt)
             } else if let treat = studio.data.treat { Sticker(treat.id, 34) }
         }.padding(.trailing, 2)
@@ -321,7 +313,7 @@ private struct SkipBreak: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: "forward.end.fill").font(.round(16)).foregroundStyle(Color.sea).frame(width: size, height: size).tile(radius: size / 2)
+            Image(systemName: "forward.end.fill").font(.snug(16)).foregroundStyle(Color.sea).frame(width: size, height: size).tile(radius: size / 2)
         }.accessibilityLabel("Skip break")
     }
 }
@@ -340,8 +332,7 @@ private struct TimerTray: View {
             if let run {
                 HStack(spacing: 8) {
                     Sticker(focus ? "book" : "cup")
-                    Text(run.started == nil ? "Paused" : (focus ? "Focusing" : "On a break")).font(.round(18, .heavy))
-                    if let partner = run.companion { Text("with \(partner)").font(.round(15)).lineLimit(1) }
+                    Text(run.started == nil ? "Paused" : (focus ? "Focusing" : "On a break")).font(.snug(18, .heavy))
                 }.padding(.horizontal, 20).frame(height: compact ? 39 : 46)
                     .background(focus ? Color.blush : Color(light: 0xDEF1E7, dark: 0x26443A), in: Capsule())
             } else {
@@ -353,7 +344,7 @@ private struct TimerTray: View {
                         } label: {
                             HStack(spacing: 7) {
                                 Sticker(mode == .focus ? "book" : "cup", 23)
-                                Text(mode.rawValue).font(.round(17, on ? .heavy : .bold))
+                                Text(mode.rawValue).font(.snug(17, on ? .heavy : .bold))
                                     .foregroundStyle(on ? Color.cocoa : Color.malt)
                             }
                             .frame(maxWidth: .infinity).frame(height: compact ? 35 : 40)
@@ -369,7 +360,7 @@ private struct TimerTray: View {
                 TimelineView(.periodic(from: .now, by: 0.5)) { tick in
                     let seconds = run?.remaining(tick.date) ?? Double(data.minutes * 60)
                     Button { studio.panel = .duration } label: {
-                        Text(clockText(seconds)).font(.round(big ? 88 : compact ? 63 : 76, .heavy))
+                        Text(clockText(seconds)).font(.snug(big ? 88 : compact ? 63 : 76, .heavy))
                             .monospacedDigit().tracking(-2.4)
                             .lineLimit(1).minimumScaleFactor(0.68)
                             .foregroundStyle(Color.cocoa)
@@ -388,26 +379,12 @@ private struct TimerTray: View {
                         HStack(spacing: 8) {
                             Circle().fill(Color(hex: data.subject.color)).frame(width: 12, height: 12)
                             Text(data.subject.name).lineLimit(1)
-                            if run == nil { Image(systemName: "chevron.down").font(.round(11,.heavy)) }
+                            if run == nil { Image(systemName: "chevron.down").font(.snug(11,.heavy)) }
                         }
                         .padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
                     }.disabled(run != nil).accessibilityIdentifier("subject")
                     rounds
-                    if !Edition.community {
-                        Button { studio.panel = .blocking } label: {
-                            HStack(spacing: 7) {
-                                Image(systemName: data.blocking ? "shield.fill" : "shield.lefthalf.filled")
-                                    .foregroundStyle(data.blocking ? Color.sea : Color.malt)
-                                Text("App block")
-                                Capsule().fill(data.blocking ? Color.seaFill : Color(light: 0xDDCDC0, dark: 0x826C60)).frame(width: 31, height: 19)
-                                    .overlay(alignment: data.blocking ? .trailing : .leading) {
-                                        Circle().fill(.white).padding(2.4)
-                                    }
-                            }.padding(.horizontal, 13).frame(height: compact ? 39 : 43).tile(radius: 25)
-                        }.fixedSize().disabled(run != nil)
-                            .accessibilityIdentifier("block").accessibilityValue(data.blocking ? "On" : "Off")
-                    }
-                }.font(.round(15)).padding(.horizontal, 12)
+                }.font(.snug(15)).padding(.horizontal, 12)
             } else {
                 treats.frame(height: compact ? 39 : 43)
             }
@@ -419,7 +396,7 @@ private struct TimerTray: View {
                     }
                     if !focus && run.rounds != nil { SkipBreak(size: 52) { studio.skipBreak() } }
                     Button { askStop = true } label: {
-                        Image(systemName: "stop.fill").font(.round(19)).frame(width: 52, height: 52).tile(radius: 26)
+                        Image(systemName: "stop.fill").font(.snug(19)).frame(width: 52, height: 52).tile(radius: 26)
                     }.accessibilityLabel("End session")
                 } else {
                     Action(title: focus ? "Start focus" : "Start break", symbol: "play.fill", mint: !focus, height: compact ? 49 : big ? 62 : 55) {
@@ -445,8 +422,8 @@ private struct TimerTray: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "repeat").foregroundStyle(data.rounds > 1 ? Color.rose : Color.malt)
-                Text(Edition.community ? (data.rounds == 1 ? "Once" : "\(data.rounds) rounds") : "\(data.rounds)×")
-            }.font(.round(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 14).frame(height: compact ? 39 : 43).tile(radius: 25)
+                Text(data.rounds == 1 ? "Once" : "\(data.rounds) rounds")
+            }.font(.snug(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 14).frame(height: compact ? 39 : 43).tile(radius: 25)
         }.fixedSize().accessibilityLabel(data.rounds == 1 ? "Rounds, just once" : "Rounds, \(data.rounds)").accessibilityIdentifier("roundsMenu")
     }
     /// What your buddy has during the break.
@@ -462,8 +439,8 @@ private struct TimerTray: View {
             HStack(spacing: 8) {
                 if let treat = data.treat { Sticker(treat.id, 27) } else { Image(systemName: "cup.and.saucer.fill").foregroundStyle(Color.sea) }
                 Text(data.treat?.details.name ?? "Pick a treat")
-                Image(systemName: "chevron.down").font(.round(11, .heavy))
-            }.font(.round(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
+                Image(systemName: "chevron.down").font(.snug(11, .heavy))
+            }.font(.snug(15)).foregroundStyle(Color.cocoa).padding(.horizontal, 16).frame(height: compact ? 39 : 43).tile(radius: 25)
         }.accessibilityIdentifier("treat")
     }
     func progress(_ run: Run) -> some View {
@@ -474,12 +451,8 @@ private struct TimerTray: View {
                         Circle().fill(Color(hex: data.subject.color)).frame(width: 12,height: 12)
                         Text(data.subject.name).lineLimit(1)
                         Spacer()
-                        if run.protected {
-                            Image(systemName: "shield.fill").foregroundStyle(Color.sea)
-                                .accessibilityLabel("App block bonus")
-                        }
                         CoinCount(amount: data.coinsWithRounds(run, at: tick.date))
-                        Text("earned").font(.round(15)).foregroundStyle(Color.malt)
+                        Text("earned").font(.snug(15)).foregroundStyle(Color.malt)
                     } else {
                         Text("A little time to recharge").foregroundStyle(Color.sea).frame(maxWidth: .infinity)
                     }
@@ -495,7 +468,7 @@ private struct TimerTray: View {
             studio.data.minutes += delta * change
         } label: {
             Image(systemName: change < 0 ? "minus" : "plus")
-                .font(.round(19, .heavy)).foregroundStyle(Color.malt)
+                .font(.snug(19, .heavy)).foregroundStyle(Color.malt)
                 .frame(width: 42, height: 42).tile(radius: 21).frame(width: 44, height: 44)
         }.accessibilityLabel(change < 0 ? "Decrease time" : "Increase time")
             .opacity(run == nil ? 1 : 0).disabled(run != nil || (change < 0 && data.minutes == 1) || (change > 0 && data.minutes == 240))
@@ -505,8 +478,7 @@ private struct TimerTray: View {
 private struct Dock: View {
     @EnvironmentObject var studio: Studio
     let small: Bool
-    let buttons: [(String, Panel?)] = [("Focus", nil), ("Town", .town), ("Shop", .shop)] +
-        (Edition.community ? [] : [("Friends", .friends)]) + [("Journal", .journal)]
+    let buttons: [(String, Panel?)] = [("Focus", nil), ("Town", .town), ("Shop", .shop), ("Journal", .journal)]
     var body: some View {
         HStack(spacing: 0) {
             ForEach(buttons.indices, id: \.self) { index in
@@ -514,7 +486,7 @@ private struct Dock: View {
                 Button { studio.panel = target } label: {
                     VStack(spacing: 4) {
                         Sticker(name, small ? 29 : 34)
-                        Text(name).font(.round(small ? 12 : 13, .heavy)).foregroundStyle(index == 0 ? Color.rose : .malt)
+                        Text(name).font(.snug(small ? 12 : 13, .heavy)).foregroundStyle(index == 0 ? Color.rose : .malt)
                     }.frame(maxWidth: .infinity).padding(.vertical, 4)
                         .background {
                             if index == 0 { RoundedRectangle(cornerRadius: 20).fill(Color(light: 0xFFE7E5, dark: 0x4C2C2E)).frame(maxWidth: 68) }

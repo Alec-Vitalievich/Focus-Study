@@ -3,14 +3,8 @@ import UserNotifications
 import AVFoundation
 
 enum Panel: String, Identifiable {
-    case avatar, settings, decor, town, shop, treats, friends, journal, tasks, duration, blocking, reward, exams, quiet
+    case avatar, settings, decor, town, shop, treats, journal, tasks, duration, reward, exams, quiet
     var id: String { rawValue }
-    var height: PresentationDetent {
-        switch self {
-        case .duration: return .height(465)
-        default: return .large
-        }
-    }
 }
 
 @MainActor final class Studio: ObservableObject {
@@ -20,13 +14,9 @@ enum Panel: String, Identifiable {
     @Published var data: Profile {
         didSet {
             persist()
-            if data.history.count != oldValue.history.count || data.goals != oldValue.goals { refreshGoal() }
+            if data.history != oldValue.history || data.goals != oldValue.goals { refreshGoal() }
             if data.music != oldValue.music || data.tune != oldValue.tune { updateMusic() }
-            if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline { showTimer() }
-            if data.sharing && (data.current?.deadline != oldValue.current?.deadline || data.place != oldValue.place ||
-                data.name != oldValue.name || data.look != oldValue.look || data.history.count != oldValue.history.count) {
-                sync()
-            }
+            if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline || data.sound != oldValue.sound { showTimer() }
         }
     }
     /// Today’s goal progress. Kept here so the home screen doesn’t add up the history each time it’s drawn.
@@ -35,7 +25,6 @@ enum Panel: String, Identifiable {
     @Published var receipt: Receipt?
     @Published var message: String?
     @Published var offeringAlerts = false
-    let friends = CircleService()
     private var rewardWaiting = false
     private var bell: AVAudioPlayer?
     private var storage = URL.applicationSupportDirectory.appending(path: "Study.json")
@@ -68,6 +57,7 @@ enum Panel: String, Identifiable {
                     data.history.append(Entry(id: UUID(), subject: data.subjects[i % 3].id, spans: [span], coins: 0))
                 }
                 data.setGoal(30, at: Calendar.current.date(byAdding: .day, value: -5, to: Date())!)
+                data.sound = "rain"
             }
             panel = Panel(rawValue: value)
             if value == "running" { data.begin(at: Date() - 125) }
@@ -107,7 +97,7 @@ enum Panel: String, Identifiable {
                 if value == "roundBreak" { data.begin(at: Date() - 1490) }
             }
             if value == "quickRounds" {
-                data.current = Run(mode: .focus, subject: data.selected, duration: 60, protected: false, rounds: Rounds(count: 2, focus: 60, rest: 40), started: Date())
+                data.current = Run(mode: .focus, subject: data.selected, duration: 60, rounds: Rounds(count: 2, focus: 60, rest: 40), started: Date())
             }
             if value == "shortcut" {
                 Task { @MainActor in
@@ -147,6 +137,7 @@ enum Panel: String, Identifiable {
     func showTimer() {
         let run = data.current
         LockTimer.shared.show(run, subject: data.subjects.first { $0.id == run?.subject }?.name ?? "")
+        Backdrop.shared.set(data.sound, running: run?.started != nil)
         // iOS forgets this when the app closes.
         UIApplication.shared.isIdleTimerDisabled = run?.started != nil && UserDefaults.standard.bool(forKey: Studio.awakeSetting)
     }
@@ -185,24 +176,11 @@ enum Panel: String, Identifiable {
         // Notification permission belongs to each device.
         Task { _ = await setAlerts(alerts) }
     }
-    func sync() {
-        guard data.sharing else { return }
-        let snapshot = FriendCard(data)
-        Task { await friends.refresh(snapshot) }
-    }
     func foreground() {
-        if data.blocking && !Blocker.authorized {
-            data.blocking = false
-            data.current?.protected = false
-            Blocker.clear()
-            message = "Screen Time access is off. You can still earn the regular study rate."
-        }
         check()
         refreshGoal()
-        if data.current?.deadline == nil { Blocker.clear() }
         updateMusic()
         showTimer()
-        sync()
         // After moving to a new phone, iOS may need to be asked again.
         if data.alerts {
             Task {
@@ -222,20 +200,11 @@ enum Panel: String, Identifiable {
         return await alertStatus() == .denied
     }
 
-    func start(together: FriendCard? = nil) {
+    func start() {
         guard data.current == nil else { return }
         let onHome = panel == nil
-        let now = Date()
         var next = data
-        if let friend = together {
-            guard let end = friend.until, end.timeIntervalSince(now) > 1, end.timeIntervalSince(now) <= 14400 else {
-                message = "This study session has ended."
-                return
-            }
-            next.place = friend.place
-            next.mode = .focus
-            next.begin(at: now, seconds: end.timeIntervalSince(now), companion: friend.name)
-        } else { next.begin(at: now) }
+        next.begin(at: Date())
         activate(next)
         // Ask once, with the timer already running. A closing sheet would swallow the question.
         if data.current != nil && onHome && canSave && !data.alerts && !data.alertsOffered {
@@ -262,24 +231,11 @@ enum Panel: String, Identifiable {
     }
     /// Shows a timer that has moved on by itself.
     private func move(to next: Profile) {
-        var next = next
-        Blocker.clear()
-        if let run = next.current, run.protected, let end = run.deadline {
-            do { try Blocker.enable(until: end) } catch { next.current?.protected = false }
-        }
         data = next
         scheduleAlert()
     }
     private func activate(_ next: Profile) {
-        guard let session = next.current, let end = session.deadline else { return }
-        if session.protected {
-            do { try Blocker.enable(until: end) }
-            catch {
-                panel = nil
-                message = "App block couldn’t start. " + error.localizedDescription
-                return
-            }
-        }
+        guard next.current != nil else { return }
         data = next
         panel = nil
         scheduleAlert()
@@ -293,7 +249,6 @@ enum Panel: String, Identifiable {
             next.current?.started = date
             activate(next)
         } else {
-            Blocker.clear()
             data.current?.pause(date)
             scheduleAlert()
         }
@@ -314,7 +269,6 @@ enum Panel: String, Identifiable {
         // It may have run out while the question was open.
         check()
         guard data.current != nil else { return }
-        Blocker.clear()
         let ended = data.finish(at: Date())
         scheduleAlert()
         UINotificationFeedbackGenerator().notificationOccurred(.success)

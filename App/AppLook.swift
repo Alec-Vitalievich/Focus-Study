@@ -33,6 +33,8 @@ struct AppLook: Codable, Equatable {
             case .largest: return 1.2
             }
         }
+        /// This choice on top of the phone’s own text size, where 1 is what phones come with.
+        func scale(phone: Double, limit: Double) -> Double { min(limit, max(0.8, factor * phone)) }
         /// How far to move from the phone’s own text size.
         var steps: Int { Size.allCases.firstIndex(of: self)! - 1 }
     }

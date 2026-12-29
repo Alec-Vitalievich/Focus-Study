@@ -26,11 +26,11 @@ struct Decorator: View {
             case 2:
                 floors
                 Tints(title: "Floor colour", chosen: draft.floorColour) { draft.floorColour = $0 }
-                Text("Rugs").font(.round(18, .heavy))
+                Text("Rugs").font(.snug(18, .heavy))
                 tray { $0.zone == .rug }
             default:
                 Tints(title: "Wall colour", chosen: draft.wall) { draft.wall = $0 }
-                Text("On the wall").font(.round(18, .heavy))
+                Text("On the wall").font(.snug(18, .heavy))
                 tray { $0.zone == .wall }
             }
         }
@@ -122,7 +122,7 @@ struct Decorator: View {
 
     private func controls(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(item.details.name).font(.round(18, .heavy))
+            Text(item.details.name).font(.snug(18, .heavy))
             HStack(spacing: 8) {
                 button("Flip", "arrow.left.and.right.righttriangle.left.righttriangle.right") {
                     change(item) { $0.flipped = $0.flipped == true ? nil : true }
@@ -142,7 +142,7 @@ struct Decorator: View {
     }
     private func button(_ title: String, _ symbol: String, on: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: on ? "checkmark" : symbol).font(.round(14)).lineLimit(1).minimumScaleFactor(0.7)
+            Label(title, systemImage: on ? "checkmark" : symbol).font(.snug(14)).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 44).tile(on, radius: 14)
         }.accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -156,7 +156,7 @@ struct Decorator: View {
                         Color.clear.frame(height: 50)
                             .overlay { Picture(floor.picture, color: Item.tint(draft.floorColour), width: 210, folder: "Scenes") }
                             .clipShape(RoundedRectangle(cornerRadius: 10))
-                        Text(floor.title).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(floor.title).font(.snug(13)).lineLimit(1).minimumScaleFactor(0.7)
                     }.padding(7).tile(on, radius: 16)
                 }.accessibilityLabel(floor.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier(floor.picture)
             }
@@ -171,12 +171,12 @@ struct Decorator: View {
                 } label: {
                     Picture(item.id, color: Item.tint(draft.paint[item.id]), width: 64).frame(height: 66).frame(maxWidth: .infinity).padding(.vertical, 8).tile(selected == item)
                         .overlay(alignment: .topTrailing) {
-                            if on { Image(systemName: "checkmark.circle.fill").font(.round(15)).foregroundStyle(Color.sea).padding(7) }
+                            if on { Image(systemName: "checkmark.circle.fill").font(.snug(15)).foregroundStyle(Color.sea).padding(7) }
                         }
                 }.accessibilityLabel(item.details.name).accessibilityValue(on ? "In the room" : "").accessibilityIdentifier("tray-" + item.id)
             }
             Button { shopping = true } label: {
-                VStack { Sticker("Shop", 38); Text("Shop").font(.round(14)) }.frame(maxWidth: .infinity).frame(height: 82).tile()
+                VStack { Sticker("Shop", 38); Text("Shop").font(.snug(14)) }.frame(maxWidth: .infinity).frame(height: 82).tile()
             }
         }
     }
@@ -194,7 +194,7 @@ struct Tints: View {
     var pick: (Int) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.round(15)).foregroundStyle(Color.malt)
+            Text(title).font(.snug(15)).foregroundStyle(Color.malt)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 2)], spacing: 2) {
                 ForEach(Item.tints.indices, id: \.self) { n in
                     Button { pick(n) } label: { Swatch(color: n == 0 ? nil : Item.tints[n].color, on: n == chosen) }
@@ -218,7 +218,7 @@ struct Styles: View {
                 Button { pick(style.id) } label: {
                     VStack(spacing: 3) {
                         Picture(style.id.map { "\(item.id)-\($0)" } ?? item.id, color: color, width: item.zone == .wall ? 44 : 62)
-                        Text(style.name).font(.round(13)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(style.name).font(.snug(13)).lineLimit(1).minimumScaleFactor(0.7)
                     }.padding(.vertical, 7).frame(maxWidth: .infinity).tile(on, radius: 14)
                 }.accessibilityLabel(style.name).accessibilityAddTraits(on ? .isSelected : [])
             }
@@ -233,7 +233,7 @@ struct Swatch: View {
     var body: some View {
         Group {
             if let color { Circle().fill(Color(hex: color)) }
-            else { Circle().fill(Color.milk).overlay(Image(systemName: "paintbrush.pointed.fill").font(.round(14)).foregroundStyle(Color.malt)) }
+            else { Circle().fill(Color.milk).overlay(Image(systemName: "paintbrush.pointed.fill").font(.snug(14)).foregroundStyle(Color.malt)) }
         }.overlay(Circle().strokeBorder(Color(light: 0xE4CDBD, dark: 0x9A7F73), lineWidth: 1.5)).padding(4)
             .overlay(Circle().strokeBorder(on ? Color.rose : .clear, lineWidth: 2.5)).frame(width: 42, height: 42).frame(minWidth: 44, minHeight: 46)
     }

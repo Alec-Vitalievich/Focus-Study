@@ -24,7 +24,7 @@ struct DurationPage: View {
                 HStack {
                     Text("Session reward").foregroundStyle(Color.malt)
                     Spacer()
-                    CoinCount(amount: minutes * (studio.data.blocking ? 3 : 2))
+                    CoinCount(amount: minutes * 2)
                 }.padding(.horizontal, 10)
             }
             Action(title: "Set timer", mint: !focus) {
@@ -162,7 +162,6 @@ struct Reward: View {
                         Label("A streak gift is waiting in your journal", systemImage: "gift.fill")
                             .multilineTextAlignment(.center).foregroundStyle(Color.rose)
                     }
-                    if run.protected { Label("App block bonus included", systemImage: "shield.fill").foregroundStyle(Color.sea) }
                 }.padding(.vertical, 12).frame(maxWidth: .infinity)
                 if receipt.studied > 0 { NextStep(subject: run.subject) }
                 Action(title: focus ? "Set up a break" : "Set up focus", symbol: focus ? "cup.and.saucer.fill" : "book.fill", mint: focus) {
@@ -221,7 +220,7 @@ struct LookChoices: View {
         let store = LookStore.shared
         Text("Colour").font(.round(20, .heavy))
         VStack(spacing: 16) {
-            ThemeGrid(accent: 0xCF5569)
+            ThemeGrid(accent: 0xC4485D)
             Divider()
             ColorPicker("Choose my own colour", selection: .customLook, supportsOpacity: false)
         }.padding().tile()
@@ -231,6 +230,7 @@ struct LookChoices: View {
         PickerBar(labels: ["Rounded", "Plain", "Book"], index: text)
         Text("Text size").font(.round(20, .heavy))
         PickerBar(labels: AppLook.Size.allCases.map(\.rawValue), index: size)
+        Hint("Standard follows the text size in your phone’s Settings app. The others go a little smaller or larger than that.")
         if store.look != AppLook() {
             Button("Back to the original look") { store.look = AppLook() }.foregroundStyle(Color.rose)
         }
@@ -265,6 +265,16 @@ struct Preferences: View {
                         }.labelsHidden().tint(.rose).accessibilityIdentifier("tune")
                     }
                 }
+                Divider()
+                HStack {
+                    Text("Background sound")
+                    Spacer()
+                    Picker("Background sound", selection: $studio.data.sound) {
+                        Text("None").tag(String?.none)
+                        ForEach(Backdrop.Sound.allCases, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                    }.labelsHidden().tint(.rose).accessibilityIdentifier("sound")
+                }.onChange(of: studio.data.sound) { Backdrop.shared.sample() }
+                if studio.data.sound != nil { Hint("It plays while a timer runs and the app is open, with or without music.") }
                 Divider()
                 Toggle(studio.data.drifts.count > 1 ? "Floating scenery" : "Falling petals", isOn: $studio.data.petals)
                 if studio.data.petals && studio.data.drifts.count > 1 {
@@ -327,13 +337,13 @@ struct Preferences: View {
             }
             Hint("Tap the timer digits to set an exact duration for your next session.")
             Text("How coins work").font(.round(20, .heavy))
-            Hint("You start with 120 coins. Each minute of studying earns 2 coins\(Edition.community ? "" : ", or 3 with app block"). Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal. Rounds earn the same as single sessions.")
+            Hint("You start with 120 coins. Each minute of studying earns 2 coins. Partial coins carry over. Pauses and breaks don’t earn coins. Meeting your daily goal several days in a row earns gifts, which you open in the journal. Rounds earn the same as single sessions.")
             if !Tune.all.isEmpty {
-                Text("Music credits").font(.round(20, .heavy))
-                Hint(Tune.all.map { "\($0.title), from \($0.ballet) by \($0.composer). \($0.credit)" }.joined(separator: "\n\n"))
+                Text("Music and sound credits").font(.round(20, .heavy))
+                Hint((Tune.all.map { "\($0.title), from \($0.ballet) by \($0.composer). \($0.credit)" } + [Backdrop.credits]).joined(separator: "\n\n"))
             }
             Text("Your data").font(.round(20, .heavy))
-            Hint("Your room, tasks and study history are stored on this device.\(Edition.community ? "" : " Only friends you share with on iCloud can see your profile, study totals and current study room and finish time. Your task names and Screen Time selections stay private.")")
+            Hint("Your room, tasks and study history are stored on this device.")
             VStack(alignment: .leading, spacing: 16) {
                 Button { exporting = true } label: { Label("Save a backup", systemImage: "square.and.arrow.up") }
                 Divider()

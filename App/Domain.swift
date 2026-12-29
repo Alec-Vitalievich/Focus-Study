@@ -256,8 +256,6 @@ struct Run: Codable, Identifiable {
     let mode: Mode
     let subject: UUID
     let duration: TimeInterval
-    var protected: Bool
-    var companion: String?
     /// Set when sessions follow each other.
     var rounds: Rounds?
     var spans: [WorkSpan] = []
@@ -309,12 +307,22 @@ struct Exam: Codable, Identifiable, Equatable {
     }
 }
 
-struct Entry: Identifiable, Codable {
+struct Entry: Identifiable, Codable, Equatable {
     var id: UUID
     var subject: UUID
     var spans: [WorkSpan]
     var coins: Int
     func total(_ range: DateInterval) -> TimeInterval { spans.reduce(0) { $0 + $1.overlap(range) } }
+    var length: TimeInterval { spans.reduce(0) { $0 + $1.duration } }
+    /// Takes the extra time off the end, where a forgotten timer keeps running.
+    mutating func shorten(to seconds: TimeInterval) {
+        var left = max(0, seconds)
+        spans = spans.compactMap { span in
+            let part = min(span.duration, left)
+            left -= part
+            return part > 0 ? WorkSpan(start: span.start, duration: part) : nil
+        }
+    }
 }
 
 struct Receipt: Identifiable {
@@ -382,7 +390,6 @@ struct Profile: Codable {
     /// How many focus sessions follow each other.
     var rounds = 1
     var exams: [Exam] = []
-    var blocking = false
     var alerts = false
     var alertsOffered = false
     var petals = true
@@ -392,7 +399,8 @@ struct Profile: Codable {
     var history: [Entry] = []
     var current: Run?
     var savedSeconds = 0.0
-    var sharing = false
+    /// The background sound’s file name. It plays while a timer runs.
+    var sound: String?
     /// Oldest first. Keeping each change means a new goal doesn’t rewrite earlier days.
     var goals: [Goal] = []
     var drift = Drift.petals
@@ -416,22 +424,18 @@ struct Profile: Codable {
         return true
     }
     /// Rounds use the timer’s own times, so a session with its own length is always a single one.
-    mutating func begin(at now: Date, seconds: Double? = nil, companion: String? = nil) {
+    mutating func begin(at now: Date, seconds: Double? = nil) {
         guard current == nil else { return }
         let duration = seconds ?? Double(minutes * 60)
         guard duration > 0, duration <= 14400 else { return }
-        current = Run(mode: mode, subject: selected, duration: duration, protected: mode == .focus && blocking,
-                      companion: companion, started: now)
+        current = Run(mode: mode, subject: selected, duration: duration, started: now)
         if mode == .focus && rounds > 1 && seconds == nil {
             current?.rounds = Rounds(count: rounds, focus: duration, rest: Double(breakMinutes * 60))
         }
     }
-    private func credit(for run: Run, elapsed: Double) -> Double {
-        savedSeconds + elapsed * (run.protected ? 1.5 : 1)
-    }
     func coinsSoFar(_ run: Run, at date: Date) -> Int {
         guard run.mode == .focus else { return 0 }
-        let value = credit(for: run, elapsed: run.duration - run.remaining(date))
+        let value = savedSeconds + run.duration - run.remaining(date)
         return Int((value + 0.000001) / 30)
     }
     /// What the page at the end will show, with the earlier rounds.
@@ -443,9 +447,9 @@ struct Profile: Codable {
         var reward = 0
         var goal: Int?
         if run.mode == .focus, run.earnedTime > 0 {
-            // One coin per 30 focused seconds, or per 20 shielded seconds. Carry fractions forward.
+            // One coin per 30 focused seconds. Carry fractions forward.
             reward = coinsSoFar(run, at: now)
-            savedSeconds = max(0, credit(for: run, elapsed: run.earnedTime) - Double(reward * 30))
+            savedSeconds = max(0, savedSeconds + run.earnedTime - Double(reward * 30))
             balance += reward
             let entry = Entry(id: run.id, subject: run.subject, spans: run.spans, coins: reward)
             goal = goalMet(by: entry, calendar: calendar)
@@ -478,10 +482,10 @@ struct Profile: Codable {
         (next.coins, next.studied, next.goal) = (receipt.coins, receipt.studied, receipt.goal)
         if run.mode == .focus {
             guard next.number < next.count else { return receipt }
-            current = Run(mode: .rest, subject: run.subject, duration: next.rest, protected: false, rounds: next, started: end)
+            current = Run(mode: .rest, subject: run.subject, duration: next.rest, rounds: next, started: end)
         } else {
             next.number += 1
-            current = Run(mode: .focus, subject: run.subject, duration: next.focus, protected: blocking, rounds: next, started: end)
+            current = Run(mode: .focus, subject: run.subject, duration: next.focus, rounds: next, started: end)
         }
         mode = current?.mode ?? .focus
         return receipt
@@ -520,6 +524,18 @@ extension Profile {
         let note = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
         subjects[index].note = note.isEmpty ? nil : note
     }
+
+    /// The sessions with focus time in a period, latest first.
+    func sessions(in period: DateInterval) -> [Entry] {
+        history.filter { $0.total(period) > 0 }.sorted { ($0.spans.first?.start ?? .distantPast) > ($1.spans.first?.start ?? .distantPast) }
+    }
+    /// Corrects a session in the journal. Its coins stay, because they may be spent already.
+    mutating func correct(_ id: UUID, subject: UUID, seconds: TimeInterval? = nil) {
+        guard let index = history.firstIndex(where: { $0.id == id }), subjects.contains(where: { $0.id == subject }) else { return }
+        history[index].subject = subject
+        if let seconds, seconds > 0 { history[index].shorten(to: seconds) }
+    }
+    mutating func deleteSession(_ id: UUID) { history.removeAll { $0.id == id } }
 
     /// The goal chosen most recently, even if it starts tomorrow. Zero is off.
     var dailyGoal: Int { goals.last?.minutes ?? 0 }
@@ -657,14 +673,13 @@ extension Profile {
         try c.read(.breakMinutes, into: &breakMinutes)
         try c.read(.rounds, into: &rounds)
         try c.read(.exams, into: &exams)
-        try c.read(.blocking, into: &blocking)
         try c.read(.alerts, into: &alerts)
         try c.read(.alertsOffered, into: &alertsOffered)
         try c.read(.petals, into: &petals)
         try c.read(.music, into: &music)
         try c.read(.tune, into: &tune)
         try c.read(.savedSeconds, into: &savedSeconds)
-        try c.read(.sharing, into: &sharing)
+        sound = try c.decodeIfPresent(String.self, forKey: .sound)
         try c.read(.goals, into: &goals)
         try c.read(.drift, into: &drift)
         try c.read(.gifts, into: &gifts)
@@ -683,10 +698,16 @@ extension KeyedDecodingContainer {
 /// A copy of everything in the app, for moving to another device.
 struct Backup: Codable {
     static let kind = "PetalStudy.backup"
-    var format = Backup.kind
+    var format: String
     /// Version 2 can hold things that apps before 2.0.0 don’t know, and version 3 those from 2.1.0.
-    var version = 3
+    var version: Int
     var profile: Profile
+
+    /// A running timer belongs to the device it started on.
+    init(format: String = Backup.kind, version: Int = 3, profile: Profile) {
+        (self.format, self.version, self.profile) = (format, version, profile)
+        self.profile.current = nil
+    }
 
     enum Problem: LocalizedError {
         case notABackup, newer, damaged
@@ -703,10 +724,8 @@ struct Backup: Codable {
         guard let header = try? JSONDecoder().decode(Header.self, from: bytes), header.format == kind else { throw Problem.notABackup }
         guard (1...3).contains(header.version) else { throw Problem.newer }
         guard var p = try? JSONDecoder().decode(Backup.self, from: bytes).profile, p.usable else { throw Problem.damaged }
-        // A running timer, app blocking and iCloud sharing belong to the old device.
+        // Older backups can have a running timer in them.
         p.current = nil
-        p.blocking = false
-        p.sharing = false
         return p
     }
 }

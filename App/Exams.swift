@@ -84,7 +84,7 @@ struct ExamPill: View {
             HStack(spacing: 6) {
                 Image(systemName: "calendar").foregroundStyle(Color.rose)
                 Text(words)
-            }.font(.round(13, .heavy)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
+            }.font(.snug(13, .heavy)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 11).frame(height: 30).floating().frame(height: 44)
         }.accessibilityLabel(words + ". Open exams and due dates").accessibilityIdentifier("exam")
     }
 }

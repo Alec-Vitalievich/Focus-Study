@@ -69,7 +69,7 @@ def inspect_ipa(app, path):
         pl = check(root, app.bundle)
         if app.target == "PetalStudy":
             ext = check(root+"PlugIns/PetalTimer.appex/", app.bundle+".Timer")
-            require(not any("PetalMonitor" in n for n in names), "The Screen Time extension should be left out.")
+            require({n.split("/")[3] for n in names if n.startswith(root+"PlugIns/") and n.count("/") > 3} == {"PetalTimer.appex"}, "Unexpected extension.")
             require(all(ext[k] == pl[k] for k in ["CFBundleVersion","CFBundleShortVersionString"]), "Timer version mismatch.")
     version = pl["CFBundleShortVersionString"]
     return dict(version=version, buildVersion=str(pl["CFBundleVersion"]), size=path.stat().st_size,
@@ -107,9 +107,9 @@ def metadata():
     numbers(version)
     require(build.isdigit() and int(build)>0, "Use a positive integer build number.")
     if APP.target == "PetalStudy":
-        for part in ("Monitor","Timer"):
+        for part in ("Timer",):
             other = plistlib.loads((ROOT/part/"Info.plist").read_bytes())
-            require(all(other[k] == pl[k] for k in ("CFBundleVersion","CFBundleShortVersionString")), "Update all three Info.plist files together.")
+            require(all(other[k] == pl[k] for k in ("CFBundleVersion","CFBundleShortVersionString")), "Update both Info.plist files together.")
     return version,build
 
 def main():
@@ -148,7 +148,7 @@ def main():
         require(old["target_commitish"]==commit,"Existing tag belongs to another commit")
     else:
         subprocess.run(["gh","release","create",tag,str(path),"--repo",app.repo,"--target",commit,
-            "--title",app.name+" "+version,"--notes",notes+"\n\n[Install with BariStore]("+app.site+"#install)\n\nUnsigned iPhone and iPad IPA. Screen Time and CloudKit sharing require a separately signed build. SHA-256 "+info["sha256"]],check=True)
+            "--title",app.name+" "+version,"--notes",notes+"\n\n[Install with BariStore]("+app.site+"#install)\n\nUnsigned iPhone and iPad IPA. SHA-256 "+info["sha256"]],check=True)
     release=api(app,"releases/tags/"+tag)
     require(not release["draft"] and not release["prerelease"],"Release not public")
     asset=next(a for a in release["assets"] if a["name"]==app.ipa)
