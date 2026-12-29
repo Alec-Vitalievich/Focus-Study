@@ -568,6 +568,43 @@ import XCTest
         XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
         XCTAssertFalse(latest.exists && latest.label.contains("10m"))
     }
+    /// Study without the timer, on a day of its own.
+    func testAddingASession() {
+        open()
+        tap("Journal")
+        XCTAssertTrue(app.staticTexts["0 study sessions"].waitForExistence(timeout: 5))
+        tap("addSession")
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        shot("Adding a session")
+        wheel.adjust(toPickerWheelValue: "45 minutes")
+        XCTAssertTrue(app.staticTexts["That would end in the future. Start earlier, or make it shorter."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add to journal"].isEnabled)
+        shot("Session in the future")
+        wheel.adjust(toPickerWheelValue: "20 minutes")
+        tap("Add to journal")
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 study session"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["session"].firstMatch.label.contains("20m"))
+        shot("Added session")
+        tap("Close")
+        XCTAssertTrue(app.buttons["120 coins. Open shop"].waitForExistence(timeout: 5))
+    }
+    func testReminder() {
+        open()
+        tap("Settings")
+        let toggle = app.switches["Study reminder"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["Only on days you haven’t studied yet. It stops after a week without opening the app."].waitForExistence(timeout: 8))
+        XCTAssertEqual(toggle.value as? String, "1")
+        shot("Study reminder")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 8)
+    }
     /// Pages follow the phone’s text size, and the home screen grows only as far as it fits.
     func testPhoneTextSize() {
         func title() -> CGFloat {

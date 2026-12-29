@@ -7,6 +7,7 @@ struct Journal: View {
     @State private var day: Date?
     @State private var editing: Entry?
     @State private var all = false
+    @State private var adding = false
     private var month: Bool { tab == 1 }
     private var cal: Calendar { .current }
     private var report: Report { Report(studio.data.history, around: date, month: month) }
@@ -97,33 +98,33 @@ struct Journal: View {
         }
     }
     /// The chosen day’s sessions, or the latest ones. Tapping one corrects it.
-    @ViewBuilder private func sessions(_ summary: Report) -> some View {
+    private func sessions(_ summary: Report) -> some View {
         let list = studio.data.sessions(in: day.map { cal.wholeDay($0) } ?? summary.period)
-        if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(day.map { "Sessions on " + $0.formatted(.dateTime.day().month()) } ?? "Sessions").font(.round(21, .heavy))
-                Hint("Tap one to correct or delete it.")
-                ForEach(all ? list : Array(list.prefix(3))) { entry in
-                    let subject = studio.data.subjects.first { $0.id == entry.subject }
-                    Button { editing = entry } label: {
-                        HStack(spacing: 10) {
-                            Circle().fill(Color(hex: subject?.color ?? 0xA28CE2)).frame(width: 13, height: 13)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(subject?.name ?? "").lineLimit(2).multilineTextAlignment(.leading)
-                                Text(entry.began).font(.round(14)).foregroundStyle(Color.malt)
-                            }
-                            Spacer()
-                            Text(timeText(entry.length)).fixedSize()
-                            Image(systemName: "chevron.right").font(.round(13, .heavy)).foregroundStyle(Color.malt)
-                        }.frame(minHeight: 54)
-                    }.accessibilityIdentifier("session")
-                }
-                if list.count > 3 {
-                    Button(all ? "Show fewer" : "Show all \(list.count)") { all.toggle() }.foregroundStyle(Color.rose).frame(minHeight: 44)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
-                .sheet(item: $editing) { SessionPage(entry: $0).presentationBackground(Color.paper) }
-        }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(day.map { "Sessions on " + $0.formatted(.dateTime.day().month()) } ?? "Sessions").font(.round(21, .heavy))
+            if !list.isEmpty { Hint("Tap one to correct or delete it.") }
+            ForEach(all ? list : Array(list.prefix(3))) { entry in
+                let subject = studio.data.subjects.first { $0.id == entry.subject }
+                Button { editing = entry } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(Color(hex: subject?.color ?? 0xA28CE2)).frame(width: 13, height: 13)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(subject?.name ?? "").lineLimit(2).multilineTextAlignment(.leading)
+                            Text(entry.began).font(.round(14)).foregroundStyle(Color.malt)
+                        }
+                        Spacer()
+                        Text(timeText(entry.length)).fixedSize()
+                        Image(systemName: "chevron.right").font(.round(13, .heavy)).foregroundStyle(Color.malt)
+                    }.frame(minHeight: 54)
+                }.accessibilityIdentifier("session")
+            }
+            if list.count > 3 {
+                Button(all ? "Show fewer" : "Show all \(list.count)") { all.toggle() }.foregroundStyle(Color.rose).frame(minHeight: 44)
+            }
+            Button("Add one I didn’t time") { adding = true }.foregroundStyle(Color.rose).frame(minHeight: 44).accessibilityIdentifier("addSession")
+                .sheet(isPresented: $adding) { ForgottenSession(subject: studio.data.selected).presentationBackground(Color.paper) }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(19).tile()
+            .sheet(item: $editing) { SessionPage(entry: $0).presentationBackground(Color.paper) }
     }
     private func met(_ row: (date: Date, time: Double)) -> Bool {
         Goal.isMet(row.time, studio.data.goal(on: row.date))
@@ -216,6 +217,39 @@ private struct SessionPage: View {
             }
             Button("Keep it", role: .cancel) {}
         } message: { Text("It comes out of your journal for good. You keep the coins.") }
+    }
+}
+
+/// Study that happened without the timer.
+private struct ForgottenSession: View {
+    @EnvironmentObject var studio: Studio
+    @Environment(\.dismiss) private var dismiss
+    @State var subject: UUID
+    @State private var start = Date(timeIntervalSinceReferenceDate: ((Date.now.timeIntervalSinceReferenceDate - 1800) / 60).rounded(.down) * 60)
+    @State private var minutes = 25
+    private var span: WorkSpan { WorkSpan(start: start, duration: Double(minutes * 60)) }
+    var body: some View {
+        let objection = studio.data.objection(to: span, at: .now)
+        Page(title: "Add a session", icon: "book") {
+            HStack {
+                Text("Study task")
+                Spacer()
+                Picker("Study task", selection: $subject) {
+                    ForEach(studio.data.subjects.filter { !$0.archived || $0.id == subject }) { Text($0.name).tag($0.id) }
+                }.labelsHidden().tint(.rose)
+            }.padding().tile()
+            DatePicker("Started", selection: $start, in: ...Date.now).padding().tile()
+            Text("Length").font(.round(17))
+            Picker("Length", selection: $minutes) {
+                ForEach(1...240, id: \.self) { Text($0 == 1 ? "1 minute" : "\($0) minutes").font(.round(19)).tag($0) }
+            }.pickerStyle(.wheel).frame(height: 140).clipped()
+            if let objection { Text(objection).foregroundStyle(Color.rose).fixedSize(horizontal: false, vertical: true) }
+            Action(title: "Add to journal", symbol: "plus") {
+                studio.data.addSession(span, subject: subject, at: .now)
+                dismiss()
+            }.disabled(objection != nil)
+            Hint("It counts towards your totals, daily goal and streak. Only the timer earns coins.")
+        }
     }
 }
 
