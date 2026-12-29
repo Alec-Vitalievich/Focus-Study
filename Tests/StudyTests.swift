@@ -16,7 +16,7 @@ func checkSaves() throws {
     precondition(p.decor[1].on == .lowTable && p.decor[1].spot.x < 0 && p.decor[2].spot.x > 0 && p.seats.isEmpty && p.treat == nil)
     precondition(p.subject.name == "Reading" && p.subjects[2].archived && p.history[0].coins == 20 && p.savedSeconds == 10)
     precondition(p.mode == .rest && p.focusMinutes == 45 && p.breakMinutes == 10 && p.current?.earnedTime == 100)
-    precondition(p.blocking && p.alerts && !p.petals && p.music && p.sharing)
+    precondition(p.alerts && !p.petals && p.music)
     // Added after 1.0.0, so the old save doesn’t have it.
     precondition(!p.alertsOffered && p.goals.isEmpty && p.dailyGoal == 0 && p.usable)
     precondition(p.goalDay(at: Date()) == nil && p.streak(at: Date()) == Streak())
@@ -43,19 +43,63 @@ func checkSaves() throws {
     // A timer that was running during the update still ends once, with nothing after it.
     var updated = quiet
     precondition(updated.current?.rounds == nil && updated.advance(to: Date(timeIntervalSinceReferenceDate: 820_020_000))?.coins == 80 && updated.current == nil && updated.history.count == 2)
+    // App block and Friends went away in 2.3.0. What they saved is left behind, and the rounds they were on carry on at the usual rate.
+    let block = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent("2.2.0.json")))
+    precondition(block.name == "Wren" && block.usable && block.rounds == 2 && block.exams.map(\.name) == ["Biology exam"] && block.subject.note == "Chapter 4, question 7" && block.sound == nil)
+    updated = block
+    let whole = updated.advance(to: Date(timeIntervalSinceReferenceDate: 820_020_000))
+    precondition(whole?.coins == 160 && whole?.studied == 4800 && updated.balance == 900 && updated.history.count == 3 && updated.current == nil)
+    // A 2.2.0 backup made during a session.
+    let kept = try JSONSerialization.data(withJSONObject: ["format": Backup.kind, "version": 3, "profile": JSONSerialization.jsonObject(with: JSONEncoder().encode(block))])
+    let reopened = try Backup.read(kept)
+    precondition(reopened.current == nil && reopened.balance == 740)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 34)
+    precondition(Mirror(reflecting: p).children.count == 33)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
         try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: json.filter { !keys.contains($0.key) }))
     }
-    let missing = try open(without: "name", "look", "place", "setup", "mode", "focusMinutes", "breakMinutes", "blocking",
-                           "alerts", "petals", "music", "savedSeconds", "sharing", "current")
+    let missing = try open(without: "name", "look", "place", "setup", "mode", "focusMinutes", "breakMinutes",
+                           "alerts", "petals", "music", "savedSeconds", "current")
     precondition(missing.balance == 270 && missing.history.count == 1 && missing.selected == p.selected)
     precondition(missing.name == "Mika" && missing.focusMinutes == 25 && missing.petals && missing.current == nil)
     // A file without coins or history is not a Petal Study save.
     precondition((try? open(without: "balance")) == nil && (try? open(without: "history")) == nil)
+}
+
+/// Putting a journal session right.
+func checkCorrections() {
+    var p = Profile()
+    let day = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_000_000))
+    let morning = day.addingTimeInterval(9 * 3600)
+    p.setGoal(60, at: morning)
+    p.minutes = 90
+    p.begin(at: morning)
+    p.current!.pause(morning + 1800)
+    p.current!.started = morning + 3600
+    _ = p.finish(at: morning + 3600 + 3600)
+    p.minutes = 10
+    p.begin(at: morning + 20000)
+    _ = p.finish(at: morning + 20600)
+    let long = p.history[0], short = p.history[1], today = Calendar.current.wholeDay(morning)
+    precondition(p.sessions(in: today).map(\.id) == [short.id, long.id] && p.sessions(in: Calendar.current.wholeDay(day - 5)).isEmpty)
+    precondition(p.goalDay(at: morning)!.met && p.balance == 320 && long.length == 5400)
+    // Only the task changes, down to the odd seconds.
+    p.correct(long.id, subject: p.subjects[1].id)
+    precondition(p.history[0].spans == long.spans && p.history[0].subject == p.subjects[1].id && p.history[1] == short)
+    // The extra time comes off the end: ten minutes are left of the part after the pause.
+    p.correct(long.id, subject: p.subjects[1].id, seconds: 2400)
+    precondition(p.history[0].spans == [WorkSpan(start: morning, duration: 1800), WorkSpan(start: morning + 3600, duration: 600)] && !p.goalDay(at: morning)!.met)
+    p.correct(long.id, subject: p.subjects[1].id, seconds: 1200)
+    precondition(p.history[0].spans == [WorkSpan(start: morning, duration: 1200)] && p.history[0].coins == 180)
+    // It never grows, and nonsense changes nothing.
+    p.correct(long.id, subject: p.subjects[1].id, seconds: 9000)
+    p.correct(long.id, subject: UUID(), seconds: 60)
+    p.correct(long.id, subject: p.subjects[1].id, seconds: 0)
+    precondition(p.history[0].length == 1200 && p.history[0].subject == p.subjects[1].id && p.usable)
+    p.deleteSession(long.id)
+    precondition(p.history == [short] && p.balance == 320 && p.usable && p.goalDay(at: morning)!.seconds == 600)
 }
 
 func checkBackup() throws {
@@ -73,8 +117,7 @@ func checkBackup() throws {
     p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
     _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
-    p.sharing = true
-    p.blocking = true
+    p.sound = "rain"
     p.setGoal(30, at: Date(timeIntervalSinceReferenceDate: 0))
     p.setGoal(45, at: Date(timeIntervalSinceReferenceDate: 400000))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
@@ -83,7 +126,7 @@ func checkBackup() throws {
     precondition(back.floor == .checks && back.floorColour == 4 && Profile().floor == .boards)
     // Backups from 2.0.0 still open.
     precondition((try? Backup.read(JSONEncoder().encode(Backup(version: 2, profile: p)))) != nil)
-    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && !back.sharing && !back.blocking)
+    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && back.sound == "rain")
     precondition(p.goals.count == 2 && back.goals == p.goals)
     for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
         var wrong = p
@@ -276,6 +319,14 @@ func checkText() {
     precondition(timeText(0) == "0m" && timeText(59) == "59s" && timeText(59.9) == "59s" && timeText(60) == "1m" && timeText(3599) == "59m")
 }
 
+func checkTextSize() {
+    typealias Size = AppLook.Size
+    // Phones come with 1, so nothing changes for most people. The rest follows the phone up to what fits.
+    precondition(Size.allCases.allSatisfy { $0.scale(phone: 1, limit: 1.2) == $0.factor && $0.scale(phone: 1, limit: 1.5) == $0.factor })
+    precondition(Size.standard.scale(phone: 1.35, limit: 1.5) == 1.35 && Size.standard.scale(phone: 3.1, limit: 1.5) == 1.5)
+    precondition(Size.largest.scale(phone: 1.35, limit: 1.2) == 1.2 && Size.small.scale(phone: 0.82, limit: 1.5) == 0.8)
+}
+
 func checkGoals() {
     func calendar(_ zone: String) -> Calendar {
         var cal = Calendar(identifier: .gregorian)
@@ -445,21 +496,19 @@ func checkGoals() {
             precondition(b.totals[p.selected] == 90)
         }
         p.mode = .rest
-        p.blocking = true
         p.begin(at: now)
-        precondition(p.current!.protected == false && p.minutes == 5)
+        precondition(p.minutes == 5)
         precondition(p.finish(at: now + 300)?.coins == 0 && p.history.count == 1)
         p.mode = .focus
         p.selected = p.subjects[1].id
         p.begin(at: now)
-        precondition(p.coinsSoFar(p.current!, at: now + 60) == 3)
-        precondition(p.finish(at: now + 60)?.coins == 3)
-        p.blocking = false
+        precondition(p.coinsSoFar(p.current!, at: now + 60) == 2)
+        precondition(p.finish(at: now + 60)?.coins == 2)
         for i in 0...1 {
             p.begin(at: now)
             precondition(p.finish(at: now + 15)?.coins == i)
         }
-        precondition(p.balance == 128)
+        precondition(p.balance == 127)
         precondition(p.buy(.nightstand) && !p.buy(.nightstand) && !p.buy(.kitten))
         p.place(.nightstand, at: Spot(x: 0.2, y: 0.8))
         p.place(.nightstand, at: Spot(x: 0.8, y: 0.8))
@@ -472,12 +521,14 @@ func checkGoals() {
         try checkSaves()
         try checkLook()
         try checkBackup()
+        checkCorrections()
         checkGoals()
         try checkRounds()
         try checkExams()
         try checkShop()
         checkText()
+        checkTextSize()
         try checkWorld()
-        print("Passed study, break, rounds, exam countdown, next step note, daily goal, streak, older save, backup, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
+        print("Passed study, break, rounds, exam countdown, next step note, daily goal, streak, older save, backup, corrected session, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
     }
 }

@@ -2,10 +2,11 @@ import XCTest
 
 @MainActor final class FlowTests: XCTestCase {
     var app: XCUIApplication!
-    func open(_ key: String = "isolated") {
+    func open(_ key: String = "isolated", phoneText: String? = nil) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment["PETAL_PREVIEW"] = key
+        if let phoneText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", phoneText] }
         app.launch()
     }
     func tap(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -543,6 +544,78 @@ import XCTest
         tap("Start focus")
         XCTAssertTrue(app.staticTexts["Start here: Chapter 4, question 7"].waitForExistence(timeout: 4))
         shot("Your buddy says where to start")
+    }
+    /// A session in the journal can get another task, become shorter or go.
+    func testCorrectingASession() {
+        open("journal")
+        let latest = app.buttons["session"].firstMatch
+        tap("session")
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save changes"].isEnabled)
+        shot("Correcting a session")
+        wheel.adjust(toPickerWheelValue: "10 minutes")
+        app.buttons["sessionTask"].firstMatch.tap()
+        tap("Writing")
+        tap("Save changes")
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(latest.label.contains("Writing") && latest.label.contains("10m"), latest.label)
+        shot("Corrected session")
+        tap("session")
+        tap("Delete session")
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(latest.exists && latest.label.contains("10m"))
+    }
+    /// Pages follow the phone’s text size, and the home screen grows only as far as it fits.
+    func testPhoneTextSize() {
+        func title() -> CGFloat {
+            tap("Journal")
+            let words = app.staticTexts["Total focus"].firstMatch
+            XCTAssertTrue(words.waitForExistence(timeout: 5))
+            return words.frame.height
+        }
+        open()
+        let usual = title()
+        app.terminate()
+        open("rounds", phoneText: "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.buttons["Start focus"].waitForExistence(timeout: 8))
+        shot("Large home")
+        XCTAssertGreaterThan(title(), usual * 1.3)
+        shot("Large journal")
+        app.swipeUp()
+        shot("Large journal, lower")
+        for _ in 0..<4 where !app.buttons["Close"].isHittable { app.swipeDown() }
+        tap("Close")
+        sleep(1)
+        for page in ["time", "subject", "Shop", "Settings"] {
+            tap(page)
+            sleep(1)
+            shot("Large " + page)
+            tap("Close")
+            sleep(1)
+        }
+        tap("Start focus")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        shot("Large timer")
+        tap("End session")
+        app.alerts.buttons["End session"].tap()
+        XCTAssertTrue(app.buttons["Set up a break"].waitForExistence(timeout: 5))
+        shot("Large reward")
+    }
+    func testBackgroundSound() {
+        open()
+        tap("Settings")
+        tap("sound")
+        tap("Rain")
+        XCTAssertTrue(app.staticTexts["It plays while a timer runs and the app is open, with or without music."].waitForExistence(timeout: 5))
+        shot("Rain chosen")
+        tap("Close")
+        tap("Start focus")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        tap("Pause")
+        tap("Resume")
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
     }
     func testExams() {
         open()

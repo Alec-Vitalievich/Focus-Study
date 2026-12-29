@@ -55,3 +55,56 @@ extension Tune: Codable {}
         Task { @MainActor in self.skip() }
     }
 }
+
+/// Rain or a fire while a timer runs. Artwork/Sounds/CREDITS.md says where each recording is from.
+@MainActor final class Backdrop {
+    static let shared = Backdrop()
+    /// The raw value is the file’s name.
+    enum Sound: String, CaseIterable {
+        case rain, fireplace
+        var title: String { self == .rain ? "Rain" : "Fireplace" }
+    }
+    static let credits = "Rain by alex36917, edited by Porrumentzio, CC BY. Fireplace by ezwa, public domain."
+    private var player: AVAudioPlayer?
+    private var sound: Sound?
+    private var running = false
+    private var sampling: Task<Void, Never>?
+
+    func set(_ name: String?, running: Bool) {
+        let wanted = name.flatMap { Sound(rawValue: $0) }
+        self.running = running
+        if wanted != sound {
+            player?.stop()
+            sound = wanted
+            player = wanted.flatMap { Bundle.main.url(forResource: $0.rawValue, withExtension: "caf", subdirectory: "Artwork/Sounds") }
+                .flatMap { try? AVAudioPlayer(contentsOf: $0) }
+            player?.numberOfLoops = -1
+            player?.volume = 0
+        }
+        update()
+    }
+    /// A few seconds of it, to choose by.
+    func sample() {
+        sampling?.cancel()
+        sampling = Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            sampling = nil
+            update()
+        }
+        update()
+    }
+    private func update() {
+        guard let player else { return }
+        if running || sampling != nil {
+            player.play()
+            player.setVolume(0.8, fadeDuration: 1)
+        } else if player.isPlaying {
+            player.setVolume(0, fadeDuration: 1)
+            Task {
+                try? await Task.sleep(for: .seconds(1.1))
+                if !self.running && self.sampling == nil { self.player?.pause() }
+            }
+        }
+    }
+}

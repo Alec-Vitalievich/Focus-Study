@@ -27,19 +27,19 @@ struct Town: View {
             HStack(spacing: 10) {
                 Sticker("Town", 35)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Town").font(.round(25, .heavy))
-                    Text("Tap where you’d like to walk").font(.round(14)).foregroundStyle(Color.malt)
+                    Text("Town").font(.snug(25, .heavy))
+                    Text("Tap where you’d like to walk").font(.snug(14)).foregroundStyle(Color.malt)
                 }.lineLimit(1).minimumScaleFactor(0.75)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.round(16, .heavy)).frame(width: 40, height: 40).background(Color.edge.opacity(0.65), in: Circle())
+                    Image(systemName: "xmark").font(.snug(16, .heavy)).frame(width: 40, height: 40).background(Color.edge.opacity(0.65), in: Circle())
                 }.accessibilityLabel("Close")
             }.padding(.horizontal, 21).padding(.top, 23).padding(.bottom, 14)
             GeometryReader { geo in streets(geo.size) }.clipped()
                 .overlay(alignment: .bottom) { card.padding(.horizontal, 18).padding(.bottom, 22) }
                 .ignoresSafeArea(edges: .bottom)
         }
-        .foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose).font(.round(16, .semibold)).buttonStyle(Bounce())
+        .foregroundStyle(Color.cocoa).background(Color.paper).tint(.rose).font(.snug(16, .semibold)).buttonStyle(Bounce())
         .presentationCornerRadius(32).presentationDragIndicator(.visible)
         // A drag on the map looks around. It shouldn’t close the page.
         .interactiveDismissDisabled()
@@ -119,7 +119,7 @@ struct Town: View {
             .background(alignment: .bottom) { Ellipse().fill(Color.black.opacity(0.13)).frame(width: w * 0.42, height: w * 0.09).offset(y: w * 0.02) }
             .overlay(alignment: .top) {
                 if let person = walker.person, met == person {
-                    Text(person.hello).font(.round(13)).fixedSize().padding(.horizontal, 11).padding(.vertical, 6)
+                    Text(person.hello).font(.snug(13)).fixedSize().padding(.horizontal, 11).padding(.vertical, 6)
                         .background(Color.milk, in: Capsule()).overlay(Capsule().strokeBorder(Color.edge)).offset(y: -26)
                 }
             }
@@ -144,7 +144,7 @@ struct Town: View {
             HStack(spacing: 5) {
                 if here { Image(systemName: "mappin").foregroundStyle(Color.rose).accessibilityHidden(true) }
                 Text(title)
-            }.font(.round(14, .heavy)).fixedSize().padding(.horizontal, 12).frame(height: 31).floating().frame(minWidth: 44, minHeight: 44)
+            }.font(.snug(14, .heavy)).fixedSize().padding(.horizontal, 12).frame(height: 31).floating().frame(minWidth: 44, minHeight: 44)
         }.accessibilityIdentifier(id).accessibilityAddTraits(here ? .isSelected : [])
     }
     private func tapped(_ spot: Spot) {
@@ -184,12 +184,12 @@ struct Town: View {
     private func arrival(_ title: String, _ line: String, button: String, action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.round(18, .heavy))
-                Text(line).font(.round(14)).foregroundStyle(Color.malt)
+                Text(title).font(.snug(18, .heavy))
+                Text(line).font(.snug(14)).foregroundStyle(Color.malt)
             }.lineLimit(2).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Button(action: action) {
-                Text(button).font(.round(16, .heavy)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(Color.roseFill, in: Capsule())
+                Text(button).font(.snug(16, .heavy)).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).background(Color.roseFill, in: Capsule())
             }.fixedSize().accessibilityIdentifier("enter")
         }.padding(.horizontal, 16).padding(.vertical, 13).background(Color.milk, in: RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color.edge, lineWidth: 1.3)).shadow(color: .shade.opacity(0.18), radius: 7, y: 3)

@@ -8,7 +8,7 @@ on:
         default: ''
       small:
         description: UI tests to run on the small iPhone. None skips them.
-        default: testRounds testRoundsMenuAndNote testExams testQuietPhone testSmallTimerAndHello
+        default: testCorrectingASession testPhoneTextSize testBackgroundSound testRoundsMenuAndNote
       update:
         description: Also install over the last release and open a save from it
         type: boolean
