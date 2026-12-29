@@ -14,6 +14,16 @@
       "localizedDescription": "Make a study buddy, walk around a hand-drawn town to find a seat, and earn coins to decorate your own little room. Formerly Petal Study. The downloadable build supports local study sessions. Screen Time blocking and iCloud study circles require a separately signed Xcode build with Apple capabilities.",
       "versions": [
         {
+          "version": "2.2.0",
+          "buildVersion": "12",
+          "size": 85978727,
+          "sha256": "9b2fdbe12f27ac25eac73a68768238b9be91632cda7d1f2a810cd8585441f8c4",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Focus-Study/releases/download/v2.2.0/PetalStudy.ipa",
+          "date": "2026-12-29T00:15:36Z",
+          "localizedDescription": "Study rounds with breaks, an exam countdown, a note of where to start next time, and a shortcut to start studying"
+        },
+        {
           "version": "2.1.0",
           "buildVersion": "11",
           "size": 85848792,
