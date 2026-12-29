@@ -15,6 +15,8 @@ enum Panel: String, Identifiable {
         didSet {
             persist()
             if data.history != oldValue.history || data.goals != oldValue.goals { refreshGoal() }
+            if data.reminder != oldValue.reminder || data.history != oldValue.history || data.exams != oldValue.exams || data.name != oldValue.name ||
+                data.current?.id != oldValue.current?.id { scheduleReminders() }
             if data.music != oldValue.music || data.tune != oldValue.tune { updateMusic() }
             if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline || data.sound != oldValue.sound { showTimer() }
         }
@@ -174,7 +176,10 @@ enum Panel: String, Identifiable {
         rewardWaiting = false
         refreshGoal()
         // Notification permission belongs to each device.
-        Task { _ = await setAlerts(alerts) }
+        Task {
+            _ = await setAlerts(alerts)
+            if data.reminder != nil { _ = await setReminder(data.reminder) }
+        }
     }
     func foreground() {
         check()
@@ -182,21 +187,21 @@ enum Panel: String, Identifiable {
         updateMusic()
         showTimer()
         // After moving to a new phone, iOS may need to be asked again.
-        if data.alerts {
+        if data.alerts || data.reminder != nil {
             Task {
-                if await alertStatus() == .notDetermined && data.alerts {
-                    data.alerts = false
-                    data.alertsOffered = false
-                }
+                guard await alertStatus() == .notDetermined else { return }
+                if data.alerts { (data.alerts, data.alertsOffered) = (false, false) }
+                if data.reminder != nil { data.reminder = nil }
             }
         }
+        scheduleReminders()
     }
     private func alertStatus() async -> UNAuthorizationStatus {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
     /// True when timer notifications are on here but have been turned off in the Settings app.
     func alertsBlocked() async -> Bool {
-        guard data.alerts else { return false }
+        guard data.alerts || data.reminder != nil else { return false }
         return await alertStatus() == .denied
     }
 
@@ -291,11 +296,33 @@ enum Panel: String, Identifiable {
     }
     /// Returns false when notifications were requested but iOS doesn’t allow them.
     func setAlerts(_ enabled: Bool) async -> Bool {
-        var granted = false
-        if enabled { granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true }
+        let granted = enabled ? await askForAlerts() : false
         data.alerts = granted
         scheduleAlert()
         return granted || !enabled
+    }
+    private func askForAlerts() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true
+    }
+    /// A time in minutes after midnight, or nil for no reminders. Returns false when iOS doesn’t allow them.
+    func setReminder(_ minutes: Int?) async -> Bool {
+        let granted = minutes == nil ? true : await askForAlerts()
+        data.reminder = granted ? minutes : nil
+        return granted
+    }
+    /// Each day has its own notification, so that a day with study can go without. They run out after a week away.
+    private func scheduleReminders() {
+        let center = UNUserNotificationCenter.current()
+        let ids = (0..<7).map { "PetalStudy.reminder.\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        for (id, next) in zip(ids, data.reminders(at: .now)) {
+            let content = UNMutableNotificationContent()
+            content.title = "Time to study?"
+            content.body = next.words
+            content.sound = .default
+            let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: next.date)
+            center.add(UNNotificationRequest(identifier: id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))) { _ in }
+        }
     }
     func scheduleAlert() {
         let center = UNUserNotificationCenter.current()

@@ -251,6 +251,15 @@ struct Preferences: View {
     private var appearanceIndex: Binding<Int> {
         Binding(get: { Appearance.allCases.firstIndex(of: appearance) ?? 0 }, set: { appearance = Appearance.allCases[$0] })
     }
+    private var reminderTime: Binding<Date> {
+        Binding(get: {
+            let minutes = studio.data.reminder ?? 0
+            return Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        }, set: { time in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+            studio.data.reminder = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        })
+    }
     var body: some View {
         Page(title: "Settings", icon: "petal") {
             VStack(spacing: 16) {
@@ -292,8 +301,15 @@ struct Preferences: View {
                         error = await !studio.setAlerts(enabled)
                     }
                 }))
+                Toggle("Study reminder", isOn: Binding(get: { studio.data.reminder != nil }, set: { wanted in
+                    Task { @MainActor in error = await !studio.setReminder(wanted ? 17 * 60 : nil) }
+                }))
+                if studio.data.reminder != nil {
+                    DatePicker("Remind me at", selection: reminderTime, displayedComponents: .hourAndMinute)
+                    Hint("Only on days you haven’t studied yet. It stops after a week without opening the app.").frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if error {
-                    Hint("Allow notifications for Benkyo Buddy in Settings to hear when a session ends in the background.")
+                    Hint("To get notifications, allow them for Benkyo Buddy in the Settings app.")
                     Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
                 }
                 Divider()

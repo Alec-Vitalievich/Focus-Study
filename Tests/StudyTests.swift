@@ -54,7 +54,7 @@ func checkSaves() throws {
     let reopened = try Backup.read(kept)
     precondition(reopened.current == nil && reopened.balance == 740)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 33)
+    precondition(Mirror(reflecting: p).children.count == 34)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -102,6 +102,59 @@ func checkCorrections() {
     precondition(p.history == [short] && p.balance == 320 && p.usable && p.goalDay(at: morning)!.seconds == 600)
 }
 
+func checkForgottenSessions() {
+    var p = Profile()
+    let noon = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_000_000)).addingTimeInterval(12 * 3600)
+    func span(_ from: Double, _ minutes: Double) -> WorkSpan { WorkSpan(start: noon + from * 60, duration: minutes * 60) }
+    p.minutes = 30
+    p.begin(at: noon - 3600)
+    _ = p.finish(at: noon - 1800)
+    let timed = p.history[0], coins = p.balance
+    precondition(p.objection(to: span(-90, 30), at: noon) == nil && p.objection(to: span(-30, 30), at: noon) == nil)
+    precondition(p.objection(to: span(-90, 31), at: noon) != nil && p.objection(to: span(-31, 5), at: noon) != nil && p.objection(to: span(-10, 11), at: noon) != nil)
+    p.addSession(span(-31, 5), subject: p.selected, at: noon)
+    p.addSession(span(-90, 30), subject: UUID(), at: noon)
+    precondition(p.history == [timed])
+    p.setGoal(60, at: noon)
+    p.addSession(span(-90, 30), subject: p.subjects[1].id, at: noon)
+    precondition(p.history.count == 2 && p.history[1] == timed && p.history[0].subject == p.subjects[1].id && p.balance == coins && p.goalDay(at: noon)!.met && p.usable)
+    // The timer that’s running now, with a pause before.
+    p.begin(at: noon)
+    p.current!.pause(noon + 300)
+    p.current!.started = noon + 900
+    precondition(p.objection(to: span(5, 10), at: noon + 1200) == nil && p.objection(to: span(4, 2), at: noon + 1200) != nil && p.objection(to: span(14, 3), at: noon + 1200) != nil)
+}
+
+func checkReminders() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Europe/London")!
+    // The clocks go back on 25 October 2026.
+    let morning = cal.date(from: DateComponents(year: 2026, month: 10, day: 23, hour: 9))!
+    var p = Profile()
+    precondition(p.reminders(at: morning, calendar: cal).isEmpty)
+    p.reminder = 17 * 60 + 30
+    var list = p.reminders(at: morning, calendar: cal)
+    precondition(list.count == 7 && list.allSatisfy { cal.dateComponents([.hour, .minute], from: $0.date) == DateComponents(hour: 17, minute: 30) })
+    precondition(cal.isDate(list[0].date, inSameDayAs: morning) && Set(list.map { cal.startOfDay(for: $0.date) }).count == 7 && list[0].words.hasPrefix("Mika has kept"))
+    // Too late today.
+    precondition(p.reminders(at: morning + 9 * 3600, calendar: cal).count == 6)
+    p.exams = [Exam(name: "Biology exam", day: Exam.midday(morning + 86400 * 2, calendar: cal))]
+    list = p.reminders(at: morning, calendar: cal)
+    precondition(list[0].words.hasPrefix("Biology exam in 2 days.") && list[1].words.hasPrefix("Biology exam tomorrow.") && list[3].words.hasPrefix("Mika"))
+    // Study counts from the moment the timer starts, a break doesn’t.
+    p.mode = .rest
+    p.begin(at: morning)
+    precondition(p.reminders(at: morning, calendar: cal).count == 7)
+    _ = p.finish(at: morning + 60)
+    p.mode = .focus
+    p.begin(at: morning + 60)
+    precondition(p.reminders(at: morning + 90, calendar: cal).count == 6)
+    _ = p.finish(at: morning + 600)
+    precondition(p.reminders(at: morning + 700, calendar: cal).count == 6 && p.usable)
+    p.reminder = 1440
+    precondition(!p.usable)
+}
+
 func checkBackup() throws {
     func isRejected(_ backup: Backup) -> Bool { (try? Backup.read(JSONEncoder().encode(backup))) == nil }
     var p = Profile()
@@ -117,7 +170,7 @@ func checkBackup() throws {
     p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
     _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
-    p.sound = "rain"
+    (p.sound, p.reminder) = ("rain", 1050)
     p.setGoal(30, at: Date(timeIntervalSinceReferenceDate: 0))
     p.setGoal(45, at: Date(timeIntervalSinceReferenceDate: 400000))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
@@ -126,7 +179,7 @@ func checkBackup() throws {
     precondition(back.floor == .checks && back.floorColour == 4 && Profile().floor == .boards)
     // Backups from 2.0.0 still open.
     precondition((try? Backup.read(JSONEncoder().encode(Backup(version: 2, profile: p)))) != nil)
-    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && back.sound == "rain")
+    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && back.sound == "rain" && back.reminder == 1050)
     precondition(p.goals.count == 2 && back.goals == p.goals)
     for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
         var wrong = p
@@ -522,6 +575,8 @@ func checkGoals() {
         try checkLook()
         try checkBackup()
         checkCorrections()
+        checkForgottenSessions()
+        checkReminders()
         checkGoals()
         try checkRounds()
         try checkExams()
@@ -529,6 +584,6 @@ func checkGoals() {
         checkText()
         checkTextSize()
         try checkWorld()
-        print("Passed study, break, rounds, exam countdown, next step note, daily goal, streak, older save, backup, corrected session, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
+        print("Passed study, break, rounds, exam countdown, next step note, daily goal, streak, older save, backup, corrected and added session, reminder, relaunched timer, reward, purchase, placement, seating, town walk, seasonal set, streak gift, tag, day, week, month, colour and automatic backup checks.")
     }
 }
