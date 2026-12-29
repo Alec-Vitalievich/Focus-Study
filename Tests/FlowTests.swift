@@ -174,13 +174,8 @@ import XCTest
             if item == "sofa" {
                 tap("Sage")
                 shot("Preview, sofa in sage")
-                // The shop behind has a button with the same name, so this takes the one in front.
-                // It is touched where it stands on the screen: XCTest on iOS 26 says neither of them can be tapped.
-                for line in app.debugDescription.split(separator: "\n") where line.contains("Button") || line.contains("Sheet") { print("PROBE", line) }
-                let close = app.buttons["Close"]
-                print("PROBE Close", close.exists, app.buttons.matching(identifier: "Close").count, app.buttons.matching(NSPredicate(format: "label == 'Close'")).count)
-                let touch = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 361, dy: 115))
-                touch.tap()
+                // The shop behind has a Close button too, and XCTest doesn’t always find the one in front. This touches the cross itself.
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 361, dy: 115)).tap()
                 XCTAssertTrue(app.buttons["buy"].waitForNonExistence(timeout: 4), "The preview is still open")
             }
         }
