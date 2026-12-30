@@ -401,6 +401,8 @@ struct Profile: Codable {
     var savedSeconds = 0.0
     /// When to be reminded on days without study yet, in minutes after midnight.
     var reminder: Int?
+    /// The weekdays to be reminded on, as Calendar counts them. Nil is every day.
+    var reminderDays: [Int]?
     /// The background sound’s file name. It plays while a timer runs.
     var sound: String?
     /// Oldest first. Keeping each change means a new goal doesn’t rewrite earlier days.
@@ -551,18 +553,27 @@ extension Profile {
         let entry = Entry(id: UUID(), subject: subject, spans: [span], coins: 0)
         history.insert(entry, at: history.firstIndex { ($0.spans.first?.start ?? .distantPast) > span.start } ?? history.count)
     }
+    /// Adds or takes away a day to be reminded on. The last one stays.
+    mutating func toggleReminder(on weekday: Int) {
+        var days = Set(reminderDays ?? Array(1...7))
+        if days.remove(weekday) == nil { days.insert(weekday) }
+        guard !days.isEmpty else { return }
+        reminderDays = days.count == 7 ? nil : days.sorted()
+    }
     /// The reminders for the coming week. Today is left out once there has been some study.
     func reminders(at now: Date, calendar: Calendar = .current) -> [(date: Date, words: String)] {
         guard let reminder else { return [] }
         let studied = history.time(in: calendar.wholeDay(now)) > 0 || current?.mode == .focus
-        return (0..<7).compactMap { n in
+        // The same weekday next week counts too, for when today’s is over.
+        return (0...7).compactMap { n in
             guard n > 0 || !studied, let day = calendar.date(byAdding: .day, value: n, to: now),
-                  let date = calendar.date(bySettingHour: reminder / 60, minute: reminder % 60, second: 0, of: day), date > now else { return nil }
+                  let date = calendar.date(bySettingHour: reminder / 60, minute: reminder % 60, second: 0, of: day), date > now,
+                  reminderDays?.contains(calendar.component(.weekday, from: date)) ?? true else { return nil }
             if let exam = nextExam(at: date, calendar: calendar) {
                 return (date, "\(exam.name) \(countdownText(exam.daysLeft(at: date, calendar: calendar))). A little today goes a long way.")
             }
             return (date, "\(name) has kept you a seat. Even a few minutes count.")
-        }
+        }.prefix(7).map { $0 }
     }
     mutating func deleteSession(_ id: UUID) { history.removeAll { $0.id == id } }
 
@@ -709,6 +720,7 @@ extension Profile {
         try c.read(.tune, into: &tune)
         try c.read(.savedSeconds, into: &savedSeconds)
         reminder = try c.decodeIfPresent(Int.self, forKey: .reminder)
+        reminderDays = try c.decodeIfPresent([Int].self, forKey: .reminderDays)
         sound = try c.decodeIfPresent(String.self, forKey: .sound)
         try c.read(.goals, into: &goals)
         try c.read(.drift, into: &drift)
@@ -765,7 +777,7 @@ extension Profile {
         subjects.contains { $0.id == selected } && Set(subjects.map(\.id)).count == subjects.count &&
         Set(history.map(\.id)).count == history.count && history.allSatisfy { $0.coins >= 0 && $0.spans.allSatisfy { $0.duration >= 0 } } &&
         balance >= 0 && savedSeconds >= 0 && (1...240).contains(focusMinutes) && (1...240).contains(breakMinutes) &&
-        (1...Rounds.most).contains(rounds) && (reminder.map { (0..<1440).contains($0) } ?? true) && Set(exams.map(\.id)).count == exams.count &&
+        (1...Rounds.most).contains(rounds) && (reminder.map { (0..<1440).contains($0) } ?? true) && (reminderDays.map { !$0.isEmpty && $0.allSatisfy((1...7).contains) } ?? true) && Set(exams.map(\.id)).count == exams.count &&
         decor.allSatisfy { owned.contains($0.item) && [.desktop, .furniture].contains($0.item.kind) && $0.spot.x.isFinite && $0.spot.y.isFinite } &&
         Set(decor.map(\.item)).count == decor.count && decor.allSatisfy { thing in
             thing.on == nil || decor.contains { $0.item == thing.on && $0.on == nil && $0.item.top != nil }

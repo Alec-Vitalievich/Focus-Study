@@ -23,6 +23,8 @@ extension Tune: Codable {}
 /// Plays one tune over and over, or all of them in turn.
 @MainActor final class MusicBox: NSObject, ObservableObject, AVAudioPlayerDelegate {
     static let shared = MusicBox()
+    /// How loud, from 0 to 1. Kept on this phone, not in the save.
+    static let volumeSetting = "musicVolume", usualVolume = 0.7
     @Published private(set) var playing: Tune?
     private var player: AVAudioPlayer?
     private var only: String?
@@ -38,6 +40,7 @@ extension Tune: Codable {}
         player?.numberOfLoops = known == nil ? 0 : -1
         player?.play()
     }
+    func matchVolume() { player?.volume = Float(UserDefaults.standard.object(forKey: MusicBox.volumeSetting) as? Double ?? MusicBox.usualVolume) }
     func skip() {
         guard let playing, let n = Tune.all.firstIndex(of: playing) else { return }
         load(Tune.all[(n + 1) % Tune.all.count])
@@ -47,7 +50,7 @@ extension Tune: Codable {}
         guard let tune, let url = tune.url else { return }
         player = try? AVAudioPlayer(contentsOf: url)
         player?.delegate = self
-        player?.volume = 0.7
+        matchVolume()
         player?.numberOfLoops = only == nil ? 0 : -1
         playing = tune
     }
@@ -59,6 +62,8 @@ extension Tune: Codable {}
 /// Rain or a fire while a timer runs. Artwork/Sounds/CREDITS.md says where each recording is from.
 @MainActor final class Backdrop {
     static let shared = Backdrop()
+    static let volumeSetting = "soundVolume", usualVolume = 0.8
+    private var volume: Float { Float(UserDefaults.standard.object(forKey: Backdrop.volumeSetting) as? Double ?? Backdrop.usualVolume) }
     /// The raw value is the file’s name.
     enum Sound: String, CaseIterable {
         case rain, fireplace
@@ -98,7 +103,7 @@ extension Tune: Codable {}
         guard let player else { return }
         if running || sampling != nil {
             player.play()
-            player.setVolume(0.8, fadeDuration: 1)
+            player.setVolume(volume, fadeDuration: player.volume == 0 ? 1 : 0.1)
         } else if player.isPlaying {
             player.setVolume(0, fadeDuration: 1)
             Task {

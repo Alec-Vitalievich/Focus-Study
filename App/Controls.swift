@@ -242,6 +242,8 @@ struct Preferences: View {
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     @AppStorage(LockTimer.setting) private var lockTimer = true
     @AppStorage(Studio.awakeSetting) private var awake = false
+    @AppStorage(MusicBox.volumeSetting) private var musicVolume = MusicBox.usualVolume
+    @AppStorage(Backdrop.volumeSetting) private var soundVolume = Backdrop.usualVolume
     @State private var quiet = false
     @State private var error = false
     @State private var exporting = false
@@ -250,6 +252,26 @@ struct Preferences: View {
     @State private var notice: String?
     private var appearanceIndex: Binding<Int> {
         Binding(get: { Appearance.allCases.firstIndex(of: appearance) ?? 0 }, set: { appearance = Appearance.allCases[$0] })
+    }
+    private func volume(_ name: String, _ level: Binding<Double>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "speaker.fill")
+            Slider(value: level, in: 0.05...1).accessibilityLabel(name).accessibilityIdentifier(name)
+            Image(systemName: "speaker.wave.3.fill")
+        }.font(.round(14)).foregroundStyle(Color.malt)
+    }
+    private var reminderDays: some View {
+        let cal = Calendar.current
+        return HStack(spacing: 4) {
+            ForEach((0..<7).map { (cal.firstWeekday - 1 + $0) % 7 + 1 }, id: \.self) { day in
+                let on = studio.data.reminderDays?.contains(day) ?? true
+                Button { studio.data.toggleReminder(on: day) } label: {
+                    Text(cal.veryShortStandaloneWeekdaySymbols[day - 1]).font(.snug(15, .heavy)).foregroundStyle(on ? Color.white : Color.malt)
+                        .frame(width: 34, height: 34).background(on ? Color.seaFill : Color.edge.opacity(0.65), in: Circle())
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }.accessibilityLabel(cal.standaloneWeekdaySymbols[day - 1]).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
     private var reminderTime: Binding<Date> {
         Binding(get: {
@@ -273,6 +295,7 @@ struct Preferences: View {
                             ForEach(Tune.all) { Text($0.title).tag(String?.some($0.id)) }
                         }.labelsHidden().tint(.rose).accessibilityIdentifier("tune")
                     }
+                    volume("Music volume", $musicVolume).onChange(of: musicVolume) { MusicBox.shared.matchVolume() }
                 }
                 Divider()
                 HStack {
@@ -283,7 +306,10 @@ struct Preferences: View {
                         ForEach(Backdrop.Sound.allCases, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
                     }.labelsHidden().tint(.rose).accessibilityIdentifier("sound")
                 }.onChange(of: studio.data.sound) { Backdrop.shared.sample() }
-                if studio.data.sound != nil { Hint("It plays while a timer runs and the app is open, with or without music.") }
+                if studio.data.sound != nil {
+                    volume("Background sound volume", $soundVolume).onChange(of: soundVolume) { Backdrop.shared.sample() }
+                    Hint("It plays while a timer runs and the app is open, with or without music.")
+                }
                 Divider()
                 Toggle(studio.data.drifts.count > 1 ? "Floating scenery" : "Falling petals", isOn: $studio.data.petals)
                 if studio.data.petals && studio.data.drifts.count > 1 {
@@ -306,6 +332,7 @@ struct Preferences: View {
                 }))
                 if studio.data.reminder != nil {
                     DatePicker("Remind me at", selection: reminderTime, displayedComponents: .hourAndMinute)
+                    reminderDays
                     Hint("Only on days you haven’t studied yet. It stops after a week without opening the app.").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if error {

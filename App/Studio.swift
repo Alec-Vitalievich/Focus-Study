@@ -15,7 +15,7 @@ enum Panel: String, Identifiable {
         didSet {
             persist()
             if data.history != oldValue.history || data.goals != oldValue.goals { refreshGoal() }
-            if data.reminder != oldValue.reminder || data.history != oldValue.history || data.exams != oldValue.exams || data.name != oldValue.name ||
+            if data.reminder != oldValue.reminder || data.reminderDays != oldValue.reminderDays || data.history != oldValue.history || data.exams != oldValue.exams || data.name != oldValue.name ||
                 data.current?.id != oldValue.current?.id { scheduleReminders() }
             if data.music != oldValue.music || data.tune != oldValue.tune { updateMusic() }
             if data.current?.id != oldValue.current?.id || data.current?.deadline != oldValue.current?.deadline || data.sound != oldValue.sound { showTimer() }

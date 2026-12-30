@@ -49,12 +49,15 @@ func checkSaves() throws {
     updated = block
     let whole = updated.advance(to: Date(timeIntervalSinceReferenceDate: 820_020_000))
     precondition(whole?.coins == 160 && whole?.studied == 4800 && updated.balance == 900 && updated.history.count == 3 && updated.current == nil)
+    // 2.4.0 had a reminder without days.
+    let reminded = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: file.deletingLastPathComponent().appendingPathComponent("2.4.0.json")))
+    precondition(reminded.reminder == 1050 && reminded.reminderDays == nil && reminded.sound == "rain" && reminded.usable)
     // A 2.2.0 backup made during a session.
     let kept = try JSONSerialization.data(withJSONObject: ["format": Backup.kind, "version": 3, "profile": JSONSerialization.jsonObject(with: JSONEncoder().encode(block))])
     let reopened = try Backup.read(kept)
     precondition(reopened.current == nil && reopened.balance == 740)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting: p).children.count == 34)
+    precondition(Mirror(reflecting: p).children.count == 35)
 
     let json = try JSONSerialization.jsonObject(with: old) as! [String: Any]
     func open(without keys: String...) throws -> Profile {
@@ -137,7 +140,7 @@ func checkReminders() {
     precondition(list.count == 7 && list.allSatisfy { cal.dateComponents([.hour, .minute], from: $0.date) == DateComponents(hour: 17, minute: 30) })
     precondition(cal.isDate(list[0].date, inSameDayAs: morning) && Set(list.map { cal.startOfDay(for: $0.date) }).count == 7 && list[0].words.hasPrefix("Mika has kept"))
     // Too late today.
-    precondition(p.reminders(at: morning + 9 * 3600, calendar: cal).count == 6)
+    precondition(Set(p.reminders(at: morning + 9 * 3600, calendar: cal).map { cal.component(.day, from: $0.date) }) == Set(24...30))
     p.exams = [Exam(name: "Biology exam", day: Exam.midday(morning + 86400 * 2, calendar: cal))]
     list = p.reminders(at: morning, calendar: cal)
     precondition(list[0].words.hasPrefix("Biology exam in 2 days.") && list[1].words.hasPrefix("Biology exam tomorrow.") && list[3].words.hasPrefix("Mika"))
@@ -148,9 +151,21 @@ func checkReminders() {
     _ = p.finish(at: morning + 60)
     p.mode = .focus
     p.begin(at: morning + 60)
-    precondition(p.reminders(at: morning + 90, calendar: cal).count == 6)
+    precondition(!p.reminders(at: morning + 90, calendar: cal).contains { cal.isDate($0.date, inSameDayAs: morning) })
     _ = p.finish(at: morning + 600)
-    precondition(p.reminders(at: morning + 700, calendar: cal).count == 6 && p.usable)
+    precondition(!p.reminders(at: morning + 700, calendar: cal).contains { cal.isDate($0.date, inSameDayAs: morning) } && p.usable)
+    // The 23rd is a Friday. Without the weekend, and then on Fridays only.
+    p.toggleReminder(on: 7)
+    p.toggleReminder(on: 1)
+    precondition(p.reminders(at: morning + 700, calendar: cal).map { cal.component(.day, from: $0.date) } == [26, 27, 28, 29, 30] && p.usable)
+    (2...5).forEach { p.toggleReminder(on: $0) }
+    p.toggleReminder(on: 6)
+    precondition(p.reminderDays == [6] && p.reminders(at: morning + 700, calendar: cal).map { cal.component(.day, from: $0.date) } == [30])
+    (1...7).filter { $0 != 6 }.forEach { p.toggleReminder(on: $0) }
+    precondition(p.reminderDays == nil)
+    p.reminderDays = [8]
+    precondition(!p.usable)
+    p.reminderDays = nil
     p.reminder = 1440
     precondition(!p.usable)
 }
@@ -170,7 +185,7 @@ func checkBackup() throws {
     p.begin(at: Date(timeIntervalSinceReferenceDate: 0))
     _ = p.finish(at: Date(timeIntervalSinceReferenceDate: 600))
     p.begin(at: Date(timeIntervalSinceReferenceDate: 700))
-    (p.sound, p.reminder) = ("rain", 1050)
+    (p.sound, p.reminder, p.reminderDays) = ("rain", 1050, [2, 4])
     p.setGoal(30, at: Date(timeIntervalSinceReferenceDate: 0))
     p.setGoal(45, at: Date(timeIntervalSinceReferenceDate: 400000))
     let back = try Backup.read(JSONEncoder().encode(Backup(profile: p)))
@@ -179,7 +194,7 @@ func checkBackup() throws {
     precondition(back.floor == .checks && back.floorColour == 4 && Profile().floor == .boards)
     // Backups from 2.0.0 still open.
     precondition((try? Backup.read(JSONEncoder().encode(Backup(version: 2, profile: p)))) != nil)
-    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && back.sound == "rain" && back.reminder == 1050)
+    precondition(back.history.map(\.id) == p.history.map(\.id) && back.current == nil && back.sound == "rain" && back.reminder == 1050 && back.reminderDays == [2, 4])
     precondition(p.goals.count == 2 && back.goals == p.goals)
     for goals in [[Goal(from: .now, minutes: -1)], [Goal(from: .now, minutes: 1441)], Array(p.goals.reversed()), [p.goals[0], p.goals[0]]] {
         var wrong = p

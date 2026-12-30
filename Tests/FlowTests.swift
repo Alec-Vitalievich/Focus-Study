@@ -609,6 +609,34 @@ import XCTest
             XCTAssertEqual(done, .completed, "PROBE \(wanted) \(toggle.value ?? "") \(toggle.frame)")
         }
     }
+    /// Waits for a real one, a few minutes from now.
+    func testReminderArrives() {
+        open()
+        tap("Settings")
+        let toggle = app.switches["Study reminder"].firstMatch, board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let allow = board.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        let picker = app.datePickers["Remind me at"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 8))
+        shot("Reminder days")
+        picker.buttons.firstMatch.tap()
+        XCTAssertTrue(app.pickerWheels.element(boundBy: 2).waitForExistence(timeout: 5))
+        // Setting the wheels takes a while.
+        let due = Date(timeIntervalSinceNow: 240), parts = Calendar.current.dateComponents([.hour, .minute], from: due)
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "\((parts.hour! + 11) % 12 + 1)")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: String(format: "%02d", parts.minute!))
+        app.pickerWheels.element(boundBy: 2).adjust(toPickerWheelValue: parts.hour! < 12 ? "AM" : "PM")
+        shot("Reminder time")
+        XCTAssertLessThan(Date.now, due.addingTimeInterval(-70), "Setting the time took too long")
+        XCUIDevice.shared.press(.home)
+        let banner = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Time to study?'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: due.timeIntervalSinceNow + 60), "No reminder")
+        shot("Reminder arrived")
+        banner.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+    }
     /// Pages follow the phone’s text size, and the home screen grows only as far as it fits.
     func testPhoneTextSize() {
         func title() -> CGFloat {
@@ -652,6 +680,11 @@ import XCTest
         tap("Rain")
         XCTAssertTrue(app.staticTexts["It plays while a timer runs and the app is open, with or without music."].waitForExistence(timeout: 5))
         shot("Rain chosen")
+        let volume = app.sliders["Background sound volume"]
+        XCTAssertEqual(volume.normalizedSliderPosition, 0.79, accuracy: 0.03)
+        volume.adjust(toNormalizedSliderPosition: 0.3)
+        XCTAssertEqual(volume.normalizedSliderPosition, 0.3, accuracy: 0.12)
+        shot("Quieter rain")
         tap("Close")
         tap("Start focus")
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
